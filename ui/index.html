@@ -18,19 +18,20 @@
       <img src="favicon.svg" alt="" width="26" height="26">
       <span>Transmission</span>
     </div>
-    <nav class="nav" id="nav" aria-label="Filters"></nav>
+    <nav class="nav" id="nav" aria-label="Filters" data-i18n-aria="Filters"></nav>
     <div class="side-foot">
       <div class="speeds" aria-live="off">
         <div class="speed-row"><span class="ic dl" data-icon="down"></span><b id="totDown">0 B/s</b></div>
         <div class="speed-row"><span class="ic ul" data-icon="up"></span><b id="totUp">0 B/s</b></div>
       </div>
-      <label class="turtle-row" title="Use alternative speed limits">
+      <label class="turtle-row" title="Use alternative speed limits" data-i18n-title="Use alternative speed limits">
         <span class="ic" data-icon="turtle"></span>
-        <span class="grow">Turtle mode</span>
+        <span class="grow" data-i18n="Turtle mode">Turtle mode</span>
         <input type="checkbox" class="switch" id="turtle">
       </label>
       <div class="foot-btns">
-        <button class="nav-item" id="openSettings"><span class="ic" data-icon="gear"></span><span>Settings</span></button>
+        <button class="nav-item" id="openSettings"><span class="ic" data-icon="gear"></span><span data-i18n="Settings">Settings</span></button>
+        <button class="nav-item" id="signOutBtn"><span class="ic" data-icon="logout"></span><span data-i18n="Sign out">Sign out</span></button>
         <button class="nav-item" id="themeBtn"><span class="ic" data-icon="theme"></span><span id="themeLabel">Theme: Auto</span></button>
       </div>
     </div>
@@ -39,37 +40,37 @@
   <main class="main">
     <section class="card list-card">
       <header class="toolbar">
-        <button class="btn primary" id="addBtn"><span class="ic" data-icon="plus"></span><span>Add</span></button>
+        <button class="btn primary" id="addBtn"><span class="ic" data-icon="plus"></span><span data-i18n="Add">Add</span></button>
         <div class="tb-group">
-          <button class="btn icon-btn" id="startBtn" title="Resume" disabled><span class="ic" data-icon="play"></span><span class="lbl">Resume</span></button>
-          <button class="btn icon-btn" id="stopBtn" title="Pause" disabled><span class="ic" data-icon="pause"></span><span class="lbl">Pause</span></button>
-          <button class="btn icon-btn" id="verifyBtn" title="Verify local data" disabled><span class="ic" data-icon="verify"></span><span class="lbl">Verify</span></button>
-          <button class="btn icon-btn danger-text" id="removeBtn" title="Remove" disabled><span class="ic" data-icon="trash"></span><span class="lbl">Remove</span></button>
+          <button class="btn icon-btn" id="startBtn" title="Resume" data-i18n-title="Resume" disabled><span class="ic" data-icon="play"></span><span class="lbl" data-i18n="Resume">Resume</span></button>
+          <button class="btn icon-btn" id="stopBtn" title="Pause" data-i18n-title="Pause" disabled><span class="ic" data-icon="pause"></span><span class="lbl" data-i18n="Pause">Pause</span></button>
+          <button class="btn icon-btn" id="verifyBtn" title="Verify local data" data-i18n-title="Verify local data" disabled><span class="ic" data-icon="verify"></span><span class="lbl" data-i18n="Verify">Verify</span></button>
+          <button class="btn icon-btn danger-text" id="removeBtn" title="Remove" data-i18n-title="Remove" disabled><span class="ic" data-icon="trash"></span><span class="lbl" data-i18n="Remove">Remove</span></button>
         </div>
         <div class="search">
           <span class="ic" data-icon="search"></span>
-          <input type="search" id="search" placeholder="Search" autocomplete="off">
+          <input type="search" id="search" placeholder="Search" data-i18n-placeholder="Search" autocomplete="off">
         </div>
       </header>
       <div class="table-wrap" id="tableWrap">
         <table class="table" id="table">
           <thead>
             <tr>
-              <th class="c-check"><input type="checkbox" class="cb" id="checkAll" aria-label="Select all"></th>
-              <th class="c-name sortable" data-sort="name">Name</th>
-              <th class="c-size sortable" data-sort="size">Size</th>
-              <th class="c-prog sortable" data-sort="progress">Progress</th>
-              <th class="c-status sortable" data-sort="status">Status</th>
-              <th class="c-num sortable" data-sort="down">Download</th>
-              <th class="c-num c-up sortable" data-sort="up">Upload</th>
-              <th class="c-num sortable" data-sort="eta">ETA</th>
+              <th class="c-check"><input type="checkbox" class="cb" id="checkAll" aria-label="Select all" data-i18n-aria="Select all"></th>
+              <th class="c-name sortable" data-sort="name" data-i18n="Name">Name</th>
+              <th class="c-size sortable" data-sort="size" data-i18n="Size">Size</th>
+              <th class="c-prog sortable" data-sort="progress" data-i18n="Progress">Progress</th>
+              <th class="c-status sortable" data-sort="status" data-i18n="Status">Status</th>
+              <th class="c-num sortable" data-sort="down" data-i18n="Download">Download</th>
+              <th class="c-num c-up sortable" data-sort="up" data-i18n="Upload">Upload</th>
+              <th class="c-num sortable" data-sort="eta" data-i18n="ETA">ETA</th>
             </tr>
           </thead>
           <tbody id="rows"></tbody>
         </table>
         <div class="empty" id="empty" hidden>
           <span class="empty-ic" data-icon="inbox"></span>
-          <p id="emptyText">No torrents</p>
+          <p id="emptyText" data-i18n="No torrents">No torrents</p>
         </div>
       </div>
       <footer class="statusbar" id="statusbar"></footer>
@@ -78,13 +79,13 @@
     <section class="card detail" id="detail" hidden>
       <header class="detail-head">
         <div class="detail-title" id="detailTitle"></div>
-        <button class="btn icon-only" id="detailClose" title="Close"><span class="ic" data-icon="close"></span></button>
+        <button class="btn icon-only" id="detailClose" title="Close" data-i18n-title="Close"><span class="ic" data-icon="close"></span></button>
       </header>
       <div class="tabs" id="detailTabs" role="tablist">
-        <button class="tab active" data-tab="general">General</button>
-        <button class="tab" data-tab="files">Files</button>
-        <button class="tab" data-tab="peers">Peers</button>
-        <button class="tab" data-tab="trackers">Trackers</button>
+        <button class="tab active" data-tab="general" data-i18n="General">General</button>
+        <button class="tab" data-tab="files" data-i18n="Files">Files</button>
+        <button class="tab" data-tab="peers" data-i18n="Peers">Peers</button>
+        <button class="tab" data-tab="trackers" data-i18n="Trackers">Trackers</button>
       </div>
       <div class="detail-body" id="detailBody"></div>
     </section>
@@ -94,35 +95,35 @@
 <!-- Add torrent -->
 <dialog class="dialog" id="addDlg">
   <form method="dialog" id="addForm">
-    <header class="dlg-head"><h2>Add torrent</h2><button type="button" class="btn icon-only" data-close><span class="ic" data-icon="close"></span></button></header>
+    <header class="dlg-head"><h2 data-i18n="Add torrent">Add torrent</h2><button type="button" class="btn icon-only" data-close><span class="ic" data-icon="close"></span></button></header>
     <div class="dlg-body">
       <div class="tabs" id="addTabs">
-        <button type="button" class="tab active" data-tab="magnet">Magnet link</button>
-        <button type="button" class="tab" data-tab="file">Torrent file</button>
+        <button type="button" class="tab active" data-tab="magnet" data-i18n="Magnet link">Magnet link</button>
+        <button type="button" class="tab" data-tab="file" data-i18n="Torrent file">Torrent file</button>
       </div>
       <div class="add-pane" data-pane="magnet">
-        <label class="field-label" for="magnet">Magnet links or URLs, one per line</label>
+        <label class="field-label" for="magnet" data-i18n="Magnet links or URLs, one per line">Magnet links or URLs, one per line</label>
         <textarea id="magnet" class="input" rows="4" placeholder="magnet:?xt=urn:btih:…" spellcheck="false"></textarea>
       </div>
       <div class="add-pane" data-pane="file" hidden>
         <label class="drop" id="drop">
           <input type="file" id="fileInput" accept=".torrent,application/x-bittorrent" multiple hidden>
           <span class="drop-ic" data-icon="upload"></span>
-          <span id="dropText">Drop .torrent files here, or <u>browse</u></span>
+          <span id="dropText" data-i18n-html="Drop .torrent files here, or &lt;u&gt;browse&lt;/u&gt;">Drop .torrent files here, or <u>browse</u></span>
         </label>
       </div>
-      <label class="field-label" for="dir">Download folder</label>
+      <label class="field-label" for="dir" data-i18n="Download folder">Download folder</label>
       <div class="dir-field">
         <span class="dir-prefix">/downloads/</span>
         <input id="dir" class="input" list="dirList" autocomplete="off" spellcheck="false" placeholder="complete">
         <datalist id="dirList"></datalist>
       </div>
       <div class="hint" id="freeSpace">&nbsp;</div>
-      <label class="check-row"><input type="checkbox" class="cb" id="startNow" checked> Start downloading right away</label>
+      <label class="check-row"><input type="checkbox" class="cb" id="startNow" checked> <span data-i18n="Start downloading right away">Start downloading right away</span></label>
     </div>
     <footer class="dlg-foot">
-      <button type="button" class="btn" data-close>Cancel</button>
-      <button type="submit" class="btn primary" id="addSubmit">Add</button>
+      <button type="button" class="btn" data-close data-i18n="Cancel">Cancel</button>
+      <button type="submit" class="btn primary" id="addSubmit" data-i18n="Add">Add</button>
     </footer>
   </form>
 </dialog>
@@ -130,15 +131,15 @@
 <!-- Remove -->
 <dialog class="dialog small" id="removeDlg">
   <form method="dialog" id="removeForm">
-    <header class="dlg-head"><h2>Remove torrents</h2><button type="button" class="btn icon-only" data-close><span class="ic" data-icon="close"></span></button></header>
+    <header class="dlg-head"><h2 data-i18n="Remove torrents">Remove torrents</h2><button type="button" class="btn icon-only" data-close><span class="ic" data-icon="close"></span></button></header>
     <div class="dlg-body">
       <p id="removeText"></p>
-      <label class="check-row"><input type="checkbox" class="cb" id="removeData"> Also delete the downloaded files</label>
-      <p class="hint warn" id="removeWarn" hidden>The files are deleted from the NAS and can't be recovered.</p>
+      <label class="check-row"><input type="checkbox" class="cb" id="removeData"> <span data-i18n="Also delete the downloaded files">Also delete the downloaded files</span></label>
+      <p class="hint warn" id="removeWarn" data-i18n="The files are deleted from the NAS and can’t be recovered." hidden>The files are deleted from the NAS and can't be recovered.</p>
     </div>
     <footer class="dlg-foot">
-      <button type="button" class="btn" data-close>Cancel</button>
-      <button type="submit" class="btn danger">Remove</button>
+      <button type="button" class="btn" data-close data-i18n="Cancel">Cancel</button>
+      <button type="submit" class="btn danger" data-i18n="Remove">Remove</button>
     </footer>
   </form>
 </dialog>
@@ -146,16 +147,16 @@
 <!-- Settings -->
 <dialog class="dialog settings" id="settingsDlg">
   <form method="dialog" id="settingsForm" class="set-wrap" novalidate>
-    <nav class="set-menu" id="setMenu" aria-label="Settings pages">
-      <div class="set-menu-title">Settings</div>
+    <nav class="set-menu" id="setMenu" aria-label="Settings pages" data-i18n-aria="Settings pages">
+      <div class="set-menu-title" data-i18n="Settings">Settings</div>
     </nav>
     <div class="set-main">
-      <header class="dlg-head"><h2 id="setTitle">Speed</h2><button type="button" class="btn icon-only" data-close title="Close"><span class="ic" data-icon="close"></span></button></header>
+      <header class="dlg-head"><h2 id="setTitle">Speed</h2><button type="button" class="btn icon-only" data-close title="Close" data-i18n-title="Close"><span class="ic" data-icon="close"></span></button></header>
       <div class="set-body" id="setBody"></div>
       <footer class="dlg-foot">
         <span class="hint set-dirty" id="setDirty"></span>
-        <button type="button" class="btn" data-close>Cancel</button>
-        <button type="submit" class="btn primary" id="setSave">Save</button>
+        <button type="button" class="btn" data-close data-i18n="Cancel">Cancel</button>
+        <button type="submit" class="btn primary" id="setSave" data-i18n="Save">Save</button>
       </footer>
     </div>
   </form>
@@ -164,37 +165,38 @@
 <!-- Login (only when the browser didn't already send credentials) -->
 <dialog class="dialog small" id="consentDlg">
   <form method="dialog" id="consentForm">
-    <header class="dlg-head"><h2>Welcome to Transmission for UGOS</h2></header>
+    <header class="dlg-head"><h2 data-i18n="Welcome to Transmission for UGOS">Welcome to Transmission for UGOS</h2></header>
     <div class="dlg-body">
-      <p class="hint">Before you start, please read and accept the
+      <p class="hint" id="consentIntro">Before you start, please read and accept the
         <a href="https://emulienfou.github.io/ugos-transmission/privacy.html" target="_blank" rel="noopener">Privacy Policy</a> and the
         <a href="https://emulienfou.github.io/ugos-transmission/license.html" target="_blank" rel="noopener">License Agreement and Terms of Use</a>.</p>
-      <p class="hint">In short: the app collects no personal information. BitTorrent shares your IP address with the peers and trackers of the torrents you add. The app is free software under the GPL-3.0 license. It is provided by its developer, David Sanchez; UGREEN only distributes it through App Center.</p>
-      <p class="hint warn" id="consentErr" hidden>You need to accept the Privacy Policy and License Agreement to use the app.</p>
+      <p class="hint" data-i18n="In short: the app collects no personal information. BitTorrent shares your IP address with the peers and trackers of the torrents you add. The app is free software under the GPL-3.0 license. It is provided by its developer, David Sanchez; UGREEN only distributes it through App Center.">In short: the app collects no personal information. BitTorrent shares your IP address with the peers and trackers of the torrents you add. The app is free software under the GPL-3.0 license. It is provided by its developer, David Sanchez; UGREEN only distributes it through App Center.</p>
+      <p class="hint warn" id="consentErr" data-i18n="You need to accept the Privacy Policy and License Agreement to use the app." hidden>You need to accept the Privacy Policy and License Agreement to use the app.</p>
     </div>
     <footer class="dlg-foot">
-      <button type="button" class="btn" id="consentNo">Decline</button>
-      <button type="submit" class="btn primary" id="consentYes">Agree and continue</button>
+      <button type="button" class="btn" id="consentNo" data-i18n="Decline">Decline</button>
+      <button type="submit" class="btn primary" id="consentYes" data-i18n="Agree and continue">Agree and continue</button>
     </footer>
   </form>
 </dialog>
 
 <dialog class="dialog small" id="loginDlg">
   <form method="dialog" id="loginForm">
-    <header class="dlg-head"><h2>Sign in</h2></header>
+    <header class="dlg-head"><h2 data-i18n="Sign in">Sign in</h2></header>
     <div class="dlg-body">
-      <p class="hint">Enter the web UI username and password you set when installing Transmission.</p>
-      <label class="field-label" for="lUser">Username</label>
+      <p class="hint" data-i18n="Enter the web UI username and password you set when installing Transmission.">Enter the web UI username and password you set when installing Transmission.</p>
+      <label class="field-label" for="lUser" data-i18n="Username">Username</label>
       <input id="lUser" class="input" autocomplete="username">
-      <label class="field-label" for="lPass">Password</label>
+      <label class="field-label" for="lPass" data-i18n="Password">Password</label>
       <input id="lPass" class="input" type="password" autocomplete="current-password">
-      <p class="hint warn" id="loginErr" hidden>Wrong username or password.</p>
+      <label class="check-row"><input type="checkbox" class="cb" id="lRemember" checked> <span data-i18n="Keep me signed in on this device">Keep me signed in on this device</span></label>
+      <p class="hint warn" id="loginErr" data-i18n="Wrong username or password." hidden>Wrong username or password.</p>
     </div>
-    <footer class="dlg-foot"><button type="submit" class="btn primary">Sign in</button></footer>
+    <footer class="dlg-foot"><button type="submit" class="btn primary" data-i18n="Sign in">Sign in</button></footer>
   </form>
 </dialog>
 
-<div class="drop-overlay" id="dropOverlay" hidden><div>Drop .torrent files to add them</div></div>
+<div class="drop-overlay" id="dropOverlay" hidden><div data-i18n="Drop .torrent files to add them">Drop .torrent files to add them</div></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <script type="module" src="app.js"></script>
 </body>

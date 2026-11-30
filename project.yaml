@@ -31,7 +31,7 @@ i18n:
     publisher_link: https://davidsanchez.me
   zh-CN:
     name: "Transmission for UGOS"
-    description: "适用于 NAS 的快速、轻量级 BitTorrent 客户端。可通过磁力链接或种子文件添加下载并查看进度，在专为 UGOS 设计的网页界面中管理限速、队列、做种和隐私设置。支持浅色和深色主题以及手机布局，可配合 Sonarr 和 Radarr 使用。本应用是开源 Transmission 客户端的非官方打包版本。应用界面为英文。"
+    description: "适用于 NAS 的快速、轻量级 BitTorrent 客户端。可通过磁力链接或种子文件添加下载并查看进度，在专为 UGOS 设计的网页界面中管理限速、队列、做种和隐私设置。支持浅色和深色主题以及手机布局，可配合 Sonarr 和 Radarr 使用。本应用是开源 Transmission 客户端的非官方打包版本。"
     author: David Sanchez
     official: https://github.com/emulienfou/ugos-transmission
     help: https://emulienfou.github.io/ugos-transmission/help.html
@@ -39,7 +39,7 @@ i18n:
     publisher_link: https://davidsanchez.me
   zh-TW:
     name: "Transmission for UGOS"
-    description: "適用於 NAS 的快速、輕量級 BitTorrent 用戶端。可透過磁力連結或種子檔案新增下載並查看進度，在專為 UGOS 設計的網頁介面中管理限速、佇列、做種和隱私設定。支援淺色和深色主題以及手機版面，可搭配 Sonarr 和 Radarr 使用。本應用是開源 Transmission 用戶端的非官方封裝版本。應用介面為英文。"
+    description: "適用於 NAS 的快速、輕量級 BitTorrent 用戶端。可透過磁力連結或種子檔案新增下載並查看進度，在專為 UGOS 設計的網頁介面中管理限速、佇列、做種和隱私設定。支援淺色和深色主題以及手機版面，可搭配 Sonarr 和 Radarr 使用。本應用是開源 Transmission 用戶端的非官方封裝版本。"
     author: David Sanchez
     official: https://github.com/emulienfou/ugos-transmission
     help: https://emulienfou.github.io/ugos-transmission/help.html
@@ -47,7 +47,7 @@ i18n:
     publisher_link: https://davidsanchez.me
   de-DE:
     name: "Transmission for UGOS"
-    description: "Schneller, schlanker BitTorrent-Client für Ihr NAS. Fügen Sie Torrents per Magnet-Link oder Datei hinzu, verfolgen Sie den Fortschritt und verwalten Sie Geschwindigkeitsbegrenzungen, Warteschlangen, Seeding und Datenschutzeinstellungen über eine für UGOS gestaltete Weboberfläche mit hellem und dunklem Design sowie Smartphone-Layout. Funktioniert mit Sonarr und Radarr. Inoffizielles Paket des Open-Source-Clients Transmission. Die Oberfläche der App ist auf Englisch."
+    description: "Schneller, schlanker BitTorrent-Client für Ihr NAS. Fügen Sie Torrents per Magnet-Link oder Datei hinzu, verfolgen Sie den Fortschritt und verwalten Sie Geschwindigkeitsbegrenzungen, Warteschlangen, Seeding und Datenschutzeinstellungen über eine für UGOS gestaltete Weboberfläche mit hellem und dunklem Design sowie Smartphone-Layout. Funktioniert mit Sonarr und Radarr. Inoffizielles Paket des Open-Source-Clients Transmission."
     author: David Sanchez
     official: https://github.com/emulienfou/ugos-transmission
     help: https://emulienfou.github.io/ugos-transmission/help.html
@@ -55,7 +55,7 @@ i18n:
     publisher_link: https://davidsanchez.me
   ja-JP:
     name: "Transmission for UGOS"
-    description: "NAS 向けの高速で軽量な BitTorrent クライアントです。マグネットリンクまたはトレントファイルからトレントを追加して進行状況を確認でき、UGOS 向けにデザインされた Web インターフェースで速度制限、キュー、シード、プライバシー設定を管理できます。ライトテーマとダークテーマ、スマートフォン向けレイアウトに対応し、Sonarr や Radarr と連携できます。オープンソースの Transmission クライアントの非公式パッケージです。アプリの画面は英語です。"
+    description: "NAS 向けの高速で軽量な BitTorrent クライアントです。マグネットリンクまたはトレントファイルからトレントを追加して進行状況を確認でき、UGOS 向けにデザインされた Web インターフェースで速度制限、キュー、シード、プライバシー設定を管理できます。ライトテーマとダークテーマ、スマートフォン向けレイアウトに対応し、Sonarr や Radarr と連携できます。オープンソースの Transmission クライアントの非公式パッケージです。"
     author: David Sanchez
     official: https://github.com/emulienfou/ugos-transmission
     help: https://emulienfou.github.io/ugos-transmission/help.html
@@ -63,7 +63,7 @@ i18n:
     publisher_link: https://davidsanchez.me
   fr-FR:
     name: "Transmission for UGOS"
-    description: "Client BitTorrent rapide et léger pour votre NAS. Ajoutez des torrents par lien magnet ou par fichier, suivez leur progression et gérez les limites de vitesse, les files d'attente, le partage (seeding) et les paramètres de confidentialité depuis une interface web conçue pour UGOS, avec thèmes clair et sombre et affichage adapté aux téléphones. Compatible avec Sonarr et Radarr. Paquet non officiel du client open source Transmission. L'interface de l'application est en anglais."
+    description: "Client BitTorrent rapide et léger pour votre NAS. Ajoutez des torrents par lien magnet ou par fichier, suivez leur progression et gérez les limites de vitesse, les files d'attente, le partage (seeding) et les paramètres de confidentialité depuis une interface web conçue pour UGOS, avec thèmes clair et sombre et affichage adapté aux téléphones. Compatible avec Sonarr et Radarr. Paquet non officiel du client open source Transmission."
     author: David Sanchez
     official: https://github.com/emulienfou/ugos-transmission
     help: https://emulienfou.github.io/ugos-transmission/help.html
@@ -71,7 +71,7 @@ i18n:
     publisher_link: https://davidsanchez.me
   nl-NL:
     name: "Transmission for UGOS"
-    description: "Snelle, lichte BitTorrent-client voor je NAS. Voeg torrents toe via een magnetlink of bestand, volg de voortgang en beheer snelheidslimieten, wachtrijen, seeden en privacyinstellingen via een webinterface die is ontworpen voor UGOS, met een licht en donker thema en een indeling voor telefoons. Werkt met Sonarr en Radarr. Onofficieel pakket van de opensource-client Transmission. De interface van de app is in het Engels."
+    description: "Snelle, lichte BitTorrent-client voor je NAS. Voeg torrents toe via een magnetlink of bestand, volg de voortgang en beheer snelheidslimieten, wachtrijen, seeden en privacyinstellingen via een webinterface die is ontworpen voor UGOS, met een licht en donker thema en een indeling voor telefoons. Werkt met Sonarr en Radarr. Onofficieel pakket van de opensource-client Transmission."
     author: David Sanchez
     official: https://github.com/emulienfou/ugos-transmission
     help: https://emulienfou.github.io/ugos-transmission/help.html
@@ -79,7 +79,7 @@ i18n:
     publisher_link: https://davidsanchez.me
   pt-PT:
     name: "Transmission for UGOS"
-    description: "Cliente BitTorrent rápido e leve para o seu NAS. Adicione torrents através de ligação magnet ou ficheiro, acompanhe o progresso e faça a gestão dos limites de velocidade, filas, partilha (seeding) e definições de privacidade a partir de uma interface web concebida para o UGOS, com temas claro e escuro e esquema para telemóvel. Funciona com Sonarr e Radarr. Pacote não oficial do cliente de código aberto Transmission. A interface da aplicação está em inglês."
+    description: "Cliente BitTorrent rápido e leve para o seu NAS. Adicione torrents através de ligação magnet ou ficheiro, acompanhe o progresso e faça a gestão dos limites de velocidade, filas, partilha (seeding) e definições de privacidade a partir de uma interface web concebida para o UGOS, com temas claro e escuro e esquema para telemóvel. Funciona com Sonarr e Radarr. Pacote não oficial do cliente de código aberto Transmission."
     author: David Sanchez
     official: https://github.com/emulienfou/ugos-transmission
     help: https://emulienfou.github.io/ugos-transmission/help.html
@@ -87,7 +87,7 @@ i18n:
     publisher_link: https://davidsanchez.me
   es-ES:
     name: "Transmission for UGOS"
-    description: "Cliente BitTorrent rápido y ligero para tu NAS. Añade torrents mediante enlace magnet o archivo, sigue su progreso y gestiona los límites de velocidad, las colas, la siembra (seeding) y la configuración de privacidad desde una interfaz web diseñada para UGOS, con temas claro y oscuro y diseño para móviles. Compatible con Sonarr y Radarr. Paquete no oficial del cliente de código abierto Transmission. La interfaz de la aplicación está en inglés."
+    description: "Cliente BitTorrent rápido y ligero para tu NAS. Añade torrents mediante enlace magnet o archivo, sigue su progreso y gestiona los límites de velocidad, las colas, la siembra (seeding) y la configuración de privacidad desde una interfaz web diseñada para UGOS, con temas claro y oscuro y diseño para móviles. Compatible con Sonarr y Radarr. Paquete no oficial del cliente de código abierto Transmission."
     author: David Sanchez
     official: https://github.com/emulienfou/ugos-transmission
     help: https://emulienfou.github.io/ugos-transmission/help.html
@@ -95,7 +95,7 @@ i18n:
     publisher_link: https://davidsanchez.me
   it-IT:
     name: "Transmission for UGOS"
-    description: "Client BitTorrent veloce e leggero per il tuo NAS. Aggiungi torrent tramite link magnet o file, segui l'avanzamento e gestisci limiti di velocità, code, seeding e impostazioni di privacy da un'interfaccia web pensata per UGOS, con temi chiaro e scuro e layout per smartphone. Compatibile con Sonarr e Radarr. Pacchetto non ufficiale del client open source Transmission. L'interfaccia dell'app è in inglese."
+    description: "Client BitTorrent veloce e leggero per il tuo NAS. Aggiungi torrent tramite link magnet o file, segui l'avanzamento e gestisci limiti di velocità, code, seeding e impostazioni di privacy da un'interfaccia web pensata per UGOS, con temi chiaro e scuro e layout per smartphone. Compatibile con Sonarr e Radarr. Pacchetto non ufficiale del client open source Transmission."
     author: David Sanchez
     official: https://github.com/emulienfou/ugos-transmission
     help: https://emulienfou.github.io/ugos-transmission/help.html
@@ -103,7 +103,7 @@ i18n:
     publisher_link: https://davidsanchez.me
   ko-KR:
     name: "Transmission for UGOS"
-    description: "NAS용 빠르고 가벼운 BitTorrent 클라이언트입니다. 마그넷 링크나 토렌트 파일로 토렌트를 추가하고 진행 상황을 확인할 수 있으며, UGOS에 맞게 디자인된 웹 인터페이스에서 속도 제한, 대기열, 시딩, 개인정보 보호 설정을 관리할 수 있습니다. 라이트 테마와 다크 테마, 휴대폰 레이아웃을 지원하며 Sonarr 및 Radarr와 함께 사용할 수 있습니다. 오픈 소스 Transmission 클라이언트의 비공식 패키지입니다. 앱 화면은 영어로 제공됩니다."
+    description: "NAS용 빠르고 가벼운 BitTorrent 클라이언트입니다. 마그넷 링크나 토렌트 파일로 토렌트를 추가하고 진행 상황을 확인할 수 있으며, UGOS에 맞게 디자인된 웹 인터페이스에서 속도 제한, 대기열, 시딩, 개인정보 보호 설정을 관리할 수 있습니다. 라이트 테마와 다크 테마, 휴대폰 레이아웃을 지원하며 Sonarr 및 Radarr와 함께 사용할 수 있습니다. 오픈 소스 Transmission 클라이언트의 비공식 패키지입니다."
     author: David Sanchez
     official: https://github.com/emulienfou/ugos-transmission
     help: https://emulienfou.github.io/ugos-transmission/help.html

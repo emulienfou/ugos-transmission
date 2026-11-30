@@ -2,6 +2,8 @@
 // Talks to Transmission's RPC on the same origin (legacy method names, which
 // Transmission 4.x still accepts).
 
+import { t, tn, lang, LANGS, savedLang, saveLang, translateDom } from './i18n.js';
+
 const RPC_URL = '../ug-rpc'; // relative to /transmission/web/, so it also works behind the UGOS gateway
 const BASE_DIR = '/downloads';
 let titleSpeeds = (() => { try { return localStorage.getItem('ug-title-speeds') !== '0'; } catch { return true; } })();
@@ -27,6 +29,7 @@ const ICONS = {
   inbox: '<path d="M3.5 13.5l2.6-7.3A1.5 1.5 0 0 1 7.5 5.2h9a1.5 1.5 0 0 1 1.4 1L20.5 13.5v5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M3.5 13.5h5l1 2h5l1-2h5"/>',
   check: '<circle cx="12" cy="12" r="8.5"/><path d="M8.3 12.3l2.4 2.4 5-5"/>',
   gear: '<circle cx="12" cy="12" r="2.8"/><path d="M10.3 3.5h3.4l.5 2.4 1.7 1 2.3-.8 1.7 2.9-1.8 1.6v2l1.8 1.6-1.7 2.9-2.3-.8-1.7 1-.5 2.4h-3.4l-.5-2.4-1.7-1-2.3.8-1.7-2.9 1.8-1.6v-2L3.9 9l1.7-2.9 2.3.8 1.7-1z"/>',
+  logout: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M9 8l-4 4 4 4"/><path d="M5 12h10"/>',
   globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.5 3.5 5.3 3.5 8.5s-1.1 6-3.5 8.5c-2.4-2.5-3.5-5.3-3.5-8.5s1.1-6 3.5-8.5z"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>',
   folder: '<path d="M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4.3l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5v8.3A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/>',
@@ -57,7 +60,8 @@ function fmtEta(s) {
   if (h > 0) return `${h}h ${m % 60}m`;
   return `${m}m`;
 }
-const fmtDate = (t) => (t > 0 ? new Date(t * 1000).toLocaleString() : '—');
+const fmtDate = (x) => (x > 0 ? new Date(x * 1000).toLocaleString(lang) : '—');
+const fmtTime = (x) => new Date(x * 1000).toLocaleTimeString(lang);
 const pct = (x) => `${(Math.floor(x * 1000) / 10).toFixed(x >= 1 ? 0 : 1)}%`;
 
 function toast(msg, isErr = false) {
@@ -70,12 +74,25 @@ function toast(msg, isErr = false) {
 
 /* ---------- RPC ---------- */
 let sessionId = null;
-let authHeader = null;
+// Web UI login. Kept for the browser tab (sessionStorage) so a reload doesn't
+// ask again, or on this device (localStorage) with "Keep me signed in".
+const AUTH_KEY = 'ug-auth';
+let authHeader = (() => { try { return sessionStorage.getItem(AUTH_KEY) || localStorage.getItem(AUTH_KEY); } catch { return null; } })();
+function saveAuth(remember) {
+  try {
+    sessionStorage.setItem(AUTH_KEY, authHeader);
+    if (remember) localStorage.setItem(AUTH_KEY, authHeader); else localStorage.removeItem(AUTH_KEY);
+  } catch {}
+}
+function clearAuth() {
+  authHeader = null;
+  try { sessionStorage.removeItem(AUTH_KEY); localStorage.removeItem(AUTH_KEY); } catch {}
+}
 
 // First-launch consent to the Privacy Policy and License Agreement (UGREEN
 // review rule). Nothing is sent to Transmission, including the login, until
 // the user agrees. Bump CONSENT_VERSION when either document changes.
-const CONSENT_VERSION = '2026-11-27.2';
+const CONSENT_VERSION = '2026-11-30';
 let consentPromise = null;
 function ensureConsent() {
   try { if (localStorage.getItem('ug-consent') === CONSENT_VERSION) return Promise.resolve(); } catch {}
@@ -107,13 +124,13 @@ async function rpc(method, args = {}) {
       method: 'POST', headers, credentials: 'same-origin', body: JSON.stringify({ method, arguments: args }),
     });
     if (res.status === 409) { sessionId = res.headers.get('X-Transmission-Session-Id'); continue; }
-    if (res.status === 401) { await login(attempt > 0 && authHeader != null); continue; }
+    if (res.status === 401) { const failed = authHeader != null; clearAuth(); await login(failed); continue; }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const body = await res.json();
     if (body.result !== 'success') throw new Error(body.result);
     return body.arguments || {};
   }
-  throw new Error('Could not reach Transmission');
+  throw new Error(t('Could not reach Transmission'));
 }
 
 let loginPromise = null;
@@ -126,6 +143,8 @@ function login(failed) {
       e.preventDefault();
       const u = $('#lUser').value, p = $('#lPass').value;
       authHeader = 'Basic ' + btoa(unescape(encodeURIComponent(`${u}:${p}`)));
+      saveAuth($('#lRemember').checked);
+      $('#lPass').value = '';
       dlg.close();
       loginPromise = null;
       resolve();
@@ -160,6 +179,8 @@ const FILTERS = [
   { key: 'errors', label: 'Errors', icon: 'alert' },
 ];
 
+const tr = t; // for functions whose torrent parameter is named t
+
 // Transmission status codes
 const ST = { STOPPED: 0, CHECK_WAIT: 1, CHECK: 2, DL_WAIT: 3, DL: 4, SEED_WAIT: 5, SEED: 6 };
 const matches = {
@@ -171,15 +192,15 @@ const matches = {
 };
 
 function statusInfo(t) {
-  if (t.error > 0) return { label: 'Error', cls: 'error' };
+  if (t.error > 0) return { label: tr('Error'), cls: 'error' };
   switch (t.status) {
-    case ST.STOPPED: return { label: t.percentDone >= 1 ? 'Finished' : 'Paused', cls: 'paused' };
-    case ST.CHECK_WAIT: return { label: 'Queued check', cls: 'queued' };
-    case ST.CHECK: return { label: `Verifying ${pct(t.recheckProgress)}`, cls: 'check' };
-    case ST.DL_WAIT: return { label: 'Queued', cls: 'queued' };
-    case ST.DL: return { label: t.metadataPercentComplete < 1 ? 'Getting info' : 'Downloading', cls: 'dl' };
-    case ST.SEED_WAIT: return { label: 'Queued seed', cls: 'queued' };
-    case ST.SEED: return { label: 'Seeding', cls: 'seed' };
+    case ST.STOPPED: return { label: t.percentDone >= 1 ? tr('Finished') : tr('Paused'), cls: 'paused' };
+    case ST.CHECK_WAIT: return { label: tr('Queued check'), cls: 'queued' };
+    case ST.CHECK: return { label: tr('Verifying {pct}', { pct: pct(t.recheckProgress) }), cls: 'check' };
+    case ST.DL_WAIT: return { label: tr('Queued'), cls: 'queued' };
+    case ST.DL: return { label: t.metadataPercentComplete < 1 ? tr('Getting info') : tr('Downloading'), cls: 'dl' };
+    case ST.SEED_WAIT: return { label: tr('Queued seed'), cls: 'queued' };
+    case ST.SEED: return { label: tr('Seeding'), cls: 'seed' };
     default: return { label: '—', cls: 'paused' };
   }
 }
@@ -214,7 +235,7 @@ async function refresh() {
     S.connected = true;
     render();
   } catch (err) {
-    if (S.connected) toast(`Lost connection to Transmission: ${err.message}`, true);
+    if (S.connected) toast(t('Lost connection to Transmission: {error}', { error: err.message }), true);
     S.connected = false;
     updateTitle();
     renderStatusbar();
@@ -241,7 +262,7 @@ function renderNav() {
   nav.innerHTML = FILTERS.map((f) => {
     const n = S.torrents.filter(matches[f.key]).length;
     return `<button class="nav-item${S.filter === f.key ? ' active' : ''}" data-filter="${f.key}">
-      <span class="ic">${svg(f.icon)}</span><span>${f.label}</span><span class="count">${n}</span></button>`;
+      <span class="ic">${svg(f.icon)}</span><span>${esc(t(f.label))}</span><span class="count">${n}</span></button>`;
   }).join('');
 }
 
@@ -255,12 +276,12 @@ function rowHtml(t) {
   const done = fmtBytes(t.sizeWhenDone - t.leftUntilDone);
   const active = t.status === ST.DL || t.status === ST.SEED;
   const mobileMeta = [
-    t.percentDone < 1 ? `${done} of ${fmtBytes(t.sizeWhenDone)}` : fmtBytes(t.sizeWhenDone),
+    t.percentDone < 1 ? tr('{done} of {total}', { done, total: fmtBytes(t.sizeWhenDone) }) : fmtBytes(t.sizeWhenDone),
     active ? `↓ ${fmtSpeed(t.rateDownload)}  ↑ ${fmtSpeed(t.rateUpload)}` : '',
-    t.status === ST.DL && t.eta >= 0 ? `ETA ${fmtEta(t.eta)}` : '',
+    t.status === ST.DL && t.eta >= 0 ? tr('ETA {eta}', { eta: fmtEta(t.eta) }) : '',
   ].filter(Boolean).join(' · ');
   return `<tr data-id="${t.id}" class="${S.selected.has(t.id) ? 'sel' : ''}">
-    <td class="c-check"><input type="checkbox" class="cb row-cb" ${S.selected.has(t.id) ? 'checked' : ''} aria-label="Select"></td>
+    <td class="c-check"><input type="checkbox" class="cb row-cb" ${S.selected.has(t.id) ? 'checked' : ''} aria-label="${esc(tr('Select'))}"></td>
     <td class="c-name"><div class="name-cell"><span class="t" title="${esc(t.name)}">${esc(t.name)}</span>${sub}</div></td>
     <td class="c-size dim">${fmtBytes(t.sizeWhenDone)}</td>
     <td class="c-prog"><div class="prog"><div class="bar ${barCls}"><i style="width:${(prog * 100).toFixed(1)}%"></i></div><span class="pct">${pct(prog)}</span></div></td>
@@ -278,8 +299,8 @@ function renderTable() {
   const empty = list.length === 0;
   $('#empty').hidden = !empty;
   if (empty) {
-    $('#emptyText').textContent = S.torrents.length === 0 ? 'No torrents yet. Click Add to start a download.'
-      : S.query ? 'No torrents match your search' : 'No torrents in this list';
+    $('#emptyText').textContent = S.torrents.length === 0 ? t('No torrents yet. Click Add to start a download.')
+      : S.query ? t('No torrents match your search') : t('No torrents in this list');
   }
   const visIds = list.map((t) => t.id);
   const nSel = visIds.filter((id) => S.selected.has(id)).length;
@@ -318,15 +339,15 @@ function renderSpeeds() {
 
 function renderStatusbar() {
   const bar = $('#statusbar');
-  if (!S.connected) { bar.innerHTML = '<span class="hint warn">Not connected — retrying…</span>'; return; }
+  if (!S.connected) { bar.innerHTML = `<span class="hint warn">${esc(t('Not connected — retrying…'))}</span>`; return; }
   const n = S.torrents.length;
-  const parts = [`${n} torrent${n === 1 ? '' : 's'}`];
-  if (S.selected.size) parts.push(`${S.selected.size} selected`);
+  const parts = [tn(n, '{n} torrents')];
+  if (S.selected.size) parts.push(t('{n} selected', { n: S.selected.size }));
   const s = S.session;
-  if (s['alt-speed-enabled']) parts.push(`Turtle mode: ↓ ${s['alt-speed-down']} KB/s ↑ ${s['alt-speed-up']} KB/s`);
+  if (s['alt-speed-enabled']) parts.push(t('Turtle mode: ↓ {down} kB/s ↑ {up} kB/s', { down: s['alt-speed-down'], up: s['alt-speed-up'] }));
   else {
-    if (s['speed-limit-down-enabled']) parts.push(`Download limit ${s['speed-limit-down']} KB/s`);
-    if (s['speed-limit-up-enabled']) parts.push(`Upload limit ${s['speed-limit-up']} KB/s`);
+    if (s['speed-limit-down-enabled']) parts.push(t('Download limit {n} kB/s', { n: s['speed-limit-down'] }));
+    if (s['speed-limit-up-enabled']) parts.push(t('Upload limit {n} kB/s', { n: s['speed-limit-up'] }));
   }
   if (s.version) parts.push(`Transmission ${String(s.version).split(' ')[0]}`);
   bar.innerHTML = parts.map((p) => `<span>${esc(p)}</span>`).join('');
@@ -362,74 +383,74 @@ function renderDetail() {
   const d = S.detail;
   const body = $('#detailBody');
   // Don't clobber a scrolled list or a checkbox mid-click more than needed.
-  const html = !d ? '<p class="muted">Loading…</p>' : ({ general: generalHtml, files: filesHtml, peers: peersHtml, trackers: trackersHtml })[S.detailTab](t, d);
+  const html = !d ? `<p class="muted">${esc(t('Loading…'))}</p>` : ({ general: generalHtml, files: filesHtml, peers: peersHtml, trackers: trackersHtml })[S.detailTab](t, d);
   if (body.dataset.html !== html) { body.innerHTML = html; body.dataset.html = html; }
 }
 
 function generalHtml(t, d) {
   const st = statusInfo(t);
-  const kv = (rows) => `<dl class="kv">${rows.filter(Boolean).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`;
-  return `<div class="section-title">Transfer</div>${kv([
+  const kv = (rows) => `<dl class="kv">${rows.filter(Boolean).map(([k, v]) => `<dt>${esc(tr(k))}</dt><dd>${v}</dd>`).join('')}</dl>`;
+  return `<div class="section-title">${esc(tr('Transfer'))}</div>${kv([
     ['Status', `<span class="badge ${st.cls}">${esc(st.label)}</span>`],
     t.error > 0 && ['Error', `<span class="hint warn" style="margin:0">${esc(t.errorString)}</span>`],
-    ['Progress', `${pct(t.percentDone)} (${fmtBytes(t.sizeWhenDone - t.leftUntilDone)} of ${fmtBytes(t.sizeWhenDone)})`],
+    ['Progress', esc(tr('{pct} ({done} of {total})', { pct: pct(t.percentDone), done: fmtBytes(t.sizeWhenDone - t.leftUntilDone), total: fmtBytes(t.sizeWhenDone) }))],
     ['Download speed', fmtSpeed(t.rateDownload)],
     ['Upload speed', fmtSpeed(t.rateUpload)],
     ['ETA', t.status === ST.DL ? fmtEta(t.eta) : '—'],
     ['Downloaded', fmtBytes(t.downloadedEver)],
-    ['Uploaded', `${fmtBytes(t.uploadedEver)} (ratio ${t.uploadRatio >= 0 ? t.uploadRatio.toFixed(2) : '—'})`],
-    ['Peers', `${t.peersConnected} connected · ${t.peersSendingToUs} sending · ${t.peersGettingFromUs} receiving`],
+    ['Uploaded', esc(tr('{size} (ratio {ratio})', { size: fmtBytes(t.uploadedEver), ratio: t.uploadRatio >= 0 ? t.uploadRatio.toFixed(2) : '—' }))],
+    ['Peers', esc(tr('{connected} connected · {sending} sending · {receiving} receiving', { connected: t.peersConnected, sending: t.peersSendingToUs, receiving: t.peersGettingFromUs }))],
     d.corruptEver > 0 && ['Corrupt', fmtBytes(d.corruptEver)],
   ])}
-  <div class="section-title">Details</div>${kv([
+  <div class="section-title">${esc(tr('Details'))}</div>${kv([
     ['Location', esc(t.downloadDir)],
-    ['Size', `${fmtBytes(t.totalSize)} · ${d.pieceCount} pieces of ${fmtBytes(d.pieceSize)}`],
+    ['Size', esc(tr('{size} · {n} pieces of {piece}', { size: fmtBytes(t.totalSize), n: d.pieceCount, piece: fmtBytes(d.pieceSize) }))],
     ['Hash', `<code>${esc(t.hashString)}</code>`],
     ['Added', fmtDate(t.addedDate)],
     ['Completed', fmtDate(d.doneDate)],
     ['Last activity', fmtDate(d.activityDate)],
-    ['Created', `${fmtDate(d.dateCreated)}${d.creator ? ` by ${esc(d.creator)}` : ''}`],
-    ['Private', d.isPrivate ? 'Yes' : 'No'],
+    ['Created', d.creator ? esc(tr('{date} by {creator}', { date: fmtDate(d.dateCreated), creator: d.creator })) : fmtDate(d.dateCreated)],
+    ['Private', esc(d.isPrivate ? tr('Yes') : tr('No'))],
     d.comment && ['Comment', esc(d.comment)],
   ])}`;
 }
 
 function filesHtml(t, d) {
-  if (!d.files || d.files.length === 0) return '<p class="muted">The file list appears once the torrent’s info has been downloaded.</p>';
+  if (!d.files || d.files.length === 0) return `<p class="muted">${esc(tr('The file list appears once the torrent’s info has been downloaded.'))}</p>`;
   const rows = d.files.map((f, i) => {
     const s = d.fileStats[i] || {};
     const p = f.length > 0 ? f.bytesCompleted / f.length : 1;
     const name = f.name.includes('/') && d.files.length > 1 ? f.name.slice(f.name.indexOf('/') + 1) : f.name;
-    return `<tr><td><div class="file-name"><input type="checkbox" class="cb file-cb" data-idx="${i}" ${s.wanted ? 'checked' : ''} title="Download this file"><span title="${esc(f.name)}">${esc(name)}</span></div>
+    return `<tr><td><div class="file-name"><input type="checkbox" class="cb file-cb" data-idx="${i}" ${s.wanted ? 'checked' : ''} title="${esc(tr('Download this file'))}"><span title="${esc(f.name)}">${esc(name)}</span></div>
       <div class="file-prog ${p >= 1 ? 'done' : ''}"><i style="width:${(p * 100).toFixed(1)}%"></i></div></td>
       <td class="r">${fmtBytes(f.length)}</td><td class="r">${pct(p)}</td></tr>`;
   }).join('');
   return `<table class="mini-table"><colgroup><col><col style="width:80px"><col style="width:60px"></colgroup>
-    <thead><tr><th>Name</th><th class="r">Size</th><th class="r">Done</th></tr></thead><tbody>${rows}</tbody></table>`;
+    <thead><tr><th>${esc(tr('Name'))}</th><th class="r">${esc(tr('Size'))}</th><th class="r">${esc(tr('Done'))}</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function peersHtml(t, d) {
-  if (!d.peers || d.peers.length === 0) return '<p class="muted">Not connected to any peers.</p>';
+  if (!d.peers || d.peers.length === 0) return `<p class="muted">${esc(tr('Not connected to any peers.'))}</p>`;
   const peers = [...d.peers].sort((a, b) => (b.rateToClient + b.rateToPeer) - (a.rateToClient + a.rateToPeer));
   const rows = peers.map((p) => `<tr><td title="${esc(p.address)}">${esc(p.address)}</td>
     <td title="${esc(p.clientName)}">${esc(p.clientName)}</td><td class="r">${pct(p.progress)}</td>
     <td class="r">${p.rateToClient ? fmtSpeed(p.rateToClient) : '—'}</td><td class="r">${p.rateToPeer ? fmtSpeed(p.rateToPeer) : '—'}</td></tr>`).join('');
   return `<table class="mini-table"><colgroup><col><col><col style="width:60px"><col style="width:76px"><col style="width:76px"></colgroup>
-    <thead><tr><th>Address</th><th>Client</th><th class="r">Has</th><th class="r">↓</th><th class="r">↑</th></tr></thead><tbody>${rows}</tbody></table>`;
+    <thead><tr><th>${esc(tr('Address'))}</th><th>${esc(tr('Client'))}</th><th class="r">${esc(tr('Progress'))}</th><th class="r">↓</th><th class="r">↑</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function trackersHtml(t, d) {
-  if (!d.trackerStats || d.trackerStats.length === 0) return '<p class="muted">No trackers (this torrent uses DHT and peer exchange only).</p>';
-  const ann = (tr) => {
-    if (tr.lastAnnounceSucceeded) return `Last announce OK ${tr.lastAnnounceTime > 0 ? `at ${new Date(tr.lastAnnounceTime * 1000).toLocaleTimeString()}` : ''}`;
-    if (tr.hasAnnounced) return `<span class="err">${esc(tr.lastAnnounceResult || 'Announce failed')}</span>`;
-    return 'Not announced yet';
+  if (!d.trackerStats || d.trackerStats.length === 0) return `<p class="muted">${esc(tr('No trackers (this torrent uses DHT and peer exchange only).'))}</p>`;
+  const ann = (x) => {
+    if (x.lastAnnounceSucceeded) return esc(x.lastAnnounceTime > 0 ? tr('Last announce OK at {time}', { time: fmtTime(x.lastAnnounceTime) }) : tr('Last announce OK'));
+    if (x.hasAnnounced) return `<span class="err">${esc(x.lastAnnounceResult || tr('Announce failed'))}</span>`;
+    return esc(tr('Not announced yet'));
   };
-  return d.trackerStats.map((tr) => `<div class="tracker">
-    <div class="host"><span class="badge ${tr.tier === 0 ? '' : 'paused'}">Tier ${tr.tier + 1}</span>${esc(tr.host || tr.announce)}</div>
-    <div class="meta"><span>${ann(tr)}</span>
-      <span>Seeders ${tr.seederCount >= 0 ? tr.seederCount : '—'}</span><span>Leechers ${tr.leecherCount >= 0 ? tr.leecherCount : '—'}</span>
-      ${tr.nextAnnounceTime > 0 ? `<span>Next ${new Date(tr.nextAnnounceTime * 1000).toLocaleTimeString()}</span>` : ''}</div></div>`).join('');
+  return d.trackerStats.map((x) => `<div class="tracker">
+    <div class="host"><span class="badge ${x.tier === 0 ? '' : 'paused'}">${esc(tr('Tier {n}', { n: x.tier + 1 }))}</span>${esc(x.host || x.announce)}</div>
+    <div class="meta"><span>${ann(x)}</span>
+      <span>${esc(tr('Seeders {n}', { n: x.seederCount >= 0 ? x.seederCount : '—' }))}</span><span>${esc(tr('Leechers {n}', { n: x.leecherCount >= 0 ? x.leecherCount : '—' }))}</span>
+      ${x.nextAnnounceTime > 0 ? `<span>${esc(tr('Next {time}', { time: fmtTime(x.nextAnnounceTime) }))}</span>` : ''}</div></div>`).join('');
 }
 
 /* ---------- actions ---------- */
@@ -455,12 +476,12 @@ function updateFreeSpace() {
   clearTimeout(freeTimer);
   freeTimer = setTimeout(async () => {
     const sub = cleanSubdir($('#dir').value);
-    if (!validSubdir(sub)) { $('#freeSpace').textContent = 'The folder must be inside /downloads.'; return; }
-    const free = (r) => `${fmtBytes(r['size-bytes'])} free`;
+    if (!validSubdir(sub)) { $('#freeSpace').textContent = t('The folder must be inside /downloads.'); return; }
+    const free = (r) => t('{size} free', { size: fmtBytes(r['size-bytes']) });
     try {
       $('#freeSpace').textContent = free(await rpc('free-space', { path: fullDir(sub) }));
     } catch {
-      let text = 'New folder — Transmission will create it';
+      let text = t('New folder: Transmission will create it');
       try { text += ` · ${free(await rpc('free-space', { path: BASE_DIR }))}`; } catch {}
       $('#freeSpace').textContent = text;
     }
@@ -487,8 +508,8 @@ function setAddTab(tab) {
 }
 function updateDropText() {
   $('#dropText').innerHTML = pendingFiles.length
-    ? pendingFiles.map((f) => esc(f.name)).join('<br>') + '<br><u>Choose other files</u>'
-    : 'Drop .torrent files here, or <u>browse</u>';
+    ? pendingFiles.map((f) => esc(f.name)).join('<br>') + `<br><u>${esc(t('Choose other files'))}</u>`
+    : t('Drop .torrent files here, or <u>browse</u>');
 }
 const fileToBase64 = (file) => new Promise((resolve, reject) => {
   const r = new FileReader();
@@ -500,15 +521,15 @@ const fileToBase64 = (file) => new Promise((resolve, reject) => {
 async function submitAdd(e) {
   e.preventDefault();
   const sub = cleanSubdir($('#dir').value);
-  if (!validSubdir(sub)) { toast('The download folder must be inside /downloads.', true); return; }
+  if (!validSubdir(sub)) { toast(t('The download folder must be inside /downloads.'), true); return; }
   const base = { 'download-dir': fullDir(sub), paused: !$('#startNow').checked };
   const items = [];
   if ($('#addDlg').dataset.tab === 'file') {
-    if (!pendingFiles.length) { toast('Choose a .torrent file first.', true); return; }
+    if (!pendingFiles.length) { toast(t('Choose a .torrent file first.'), true); return; }
     for (const f of pendingFiles) items.push({ label: f.name, args: { ...base, metainfo: await fileToBase64(f) } });
   } else {
     const links = $('#magnet').value.split(/\s+/).map((s) => s.trim()).filter(Boolean);
-    if (!links.length) { toast('Paste a magnet link first.', true); return; }
+    if (!links.length) { toast(t('Paste a magnet link first.'), true); return; }
     for (const l of links) items.push({ label: l, args: { ...base, filename: l } });
   }
   $('#addSubmit').disabled = true;
@@ -516,13 +537,13 @@ async function submitAdd(e) {
   for (const it of items) {
     try {
       const r = await rpc('torrent-add', it.args);
-      if (r['torrent-duplicate']) toast(`Already added: ${r['torrent-duplicate'].name}`, true);
+      if (r['torrent-duplicate']) toast(t('Already added: {name}', { name: r['torrent-duplicate'].name }), true);
       else ok++;
-    } catch (err) { toast(`Couldn't add ${it.label.slice(0, 60)}: ${err.message}`, true); }
+    } catch (err) { toast(t('Couldn’t add {item}: {error}', { item: it.label.slice(0, 60), error: err.message }), true); }
   }
   $('#addSubmit').disabled = false;
   if (ok) {
-    toast(ok === 1 ? 'Torrent added' : `${ok} torrents added`);
+    toast(tn(ok, '{n} torrents added'));
     $('#magnet').value = ''; pendingFiles = [];
     $('#addDlg').close();
   }
@@ -534,8 +555,8 @@ function openRemove() {
   const ts = selIds().map((id) => S.byId.get(id)).filter(Boolean);
   if (!ts.length) return;
   $('#removeText').innerHTML = ts.length === 1
-    ? `Remove <b>${esc(ts[0].name)}</b> from the list?`
-    : `Remove <b>${ts.length} torrents</b> from the list?`;
+    ? t('Remove <b>{name}</b> from the list?', { name: esc(ts[0].name) })
+    : tn(ts.length, 'Remove <b>{n} torrents</b> from the list?');
   $('#removeData').checked = false;
   $('#removeWarn').hidden = true;
   $('#removeDlg').showModal();
@@ -546,9 +567,10 @@ function openRemove() {
    Privacy, Network) plus UI-only options, like flood-for-transmission.
    Edits are kept per field across pages; Save sends only changed keys. */
 const KBS = 'kB/s';
+const MIN = 'min';
 const DAYS = [[127, 'Every day'], [62, 'Weekdays'], [65, 'Weekends'], [1, 'Sunday'], [2, 'Monday'],
   [4, 'Tuesday'], [8, 'Wednesday'], [16, 'Thursday'], [32, 'Friday'], [64, 'Saturday']]; // tr_sched_day bits
-const UI_DEFAULTS = { theme: 'auto', refresh: 2000, titleSpeeds: true };
+const UI_DEFAULTS = { theme: 'auto', refresh: 2000, titleSpeeds: true, lang: 'auto' };
 const SETTINGS_PAGES = [
   { id: 'speed', title: 'Speed', icon: 'gauge', sections: [
     { title: 'Speed limits', fields: [
@@ -565,14 +587,14 @@ const SETTINGS_PAGES = [
       { kind: 'select', key: 'alt-speed-time-day', label: 'On days', options: DAYS, num: true, dep: 'alt-speed-time-enabled' },
     ] },
   ] },
-  { id: 'downloading', title: 'Downloading', icon: 'down', sections: [
+  { id: 'downloading', title: 'Downloads', icon: 'down', sections: [
     { title: 'Adding', fields: [
       { kind: 'dir', key: 'download-dir', label: 'Save to', freeSpace: true },
       { kind: 'switch', key: 'start-added-torrents', label: 'Start added torrents' },
     ] },
     { title: 'Download queue', fields: [
       { kind: 'num', on: 'download-queue-enabled', key: 'download-queue-size', label: 'Maximum active downloads', min: 1 },
-      { kind: 'num', on: 'queue-stalled-enabled', key: 'queue-stalled-minutes', label: 'Inactive if no data shared for', unit: 'min', min: 1 },
+      { kind: 'num', on: 'queue-stalled-enabled', key: 'queue-stalled-minutes', label: 'Inactive if no data shared for', unit: MIN, min: 1 },
     ] },
     { title: 'Incomplete', fields: [
       { kind: 'switch', key: 'rename-partial-files', label: 'Append ".part" to incomplete files’ names' },
@@ -582,7 +604,7 @@ const SETTINGS_PAGES = [
   { id: 'seeding', title: 'Seeding', icon: 'up', sections: [
     { title: 'Limits', fields: [
       { kind: 'num', on: 'seedRatioLimited', key: 'seedRatioLimit', label: 'Stop seeding at ratio', min: 0, step: 0.1, float: true },
-      { kind: 'num', on: 'idle-seeding-limit-enabled', key: 'idle-seeding-limit', label: 'Stop seeding if idle for', unit: 'min', min: 1 },
+      { kind: 'num', on: 'idle-seeding-limit-enabled', key: 'idle-seeding-limit', label: 'Stop seeding if idle for', unit: MIN, min: 1 },
     ] },
     { title: 'Seeding queue', fields: [
       { kind: 'num', on: 'seed-queue-enabled', key: 'seed-queue-size', label: 'Maximum active uploads', min: 1 },
@@ -625,6 +647,9 @@ const SETTINGS_PAGES = [
         options: [[1000, '1 second'], [2000, '2 seconds'], [5000, '5 seconds'], [10000, '10 seconds']] },
       { kind: 'switch', ui: 'titleSpeeds', label: 'Show speeds in the browser tab title' },
     ] },
+    { title: 'Language', hint: 'Automatic uses the language UGOS opens the app with, or else your browser’s language.', fields: [
+      { kind: 'select', ui: 'lang', label: 'Language', noTranslate: true, options: () => [['auto', `${t('Automatic')} (${LANGS.find(([c]) => c === lang)[1]})`], ...LANGS] },
+    ] },
   ] },
   { id: 'about', title: 'About', icon: 'info', sections: [{ fields: [{ kind: 'custom', render: () => aboutHtml() }] }] },
 ];
@@ -645,7 +670,7 @@ function toSubdir(path) {
   return p.startsWith(`${BASE_DIR}/`) ? p.slice(BASE_DIR.length + 1) : p;
 }
 function readUiPrefs() {
-  const ui = { ...UI_DEFAULTS, theme: currentTheme(), titleSpeeds };
+  const ui = { ...UI_DEFAULTS, theme: currentTheme(), titleSpeeds, lang: savedLang() };
   try { const r = Number(localStorage.getItem('ug-refresh')); if (r >= 1000) ui.refresh = r; } catch {}
   return ui;
 }
@@ -662,8 +687,8 @@ async function openSettings(page) {
   SET.draft = { ...SET.orig };
   SET.portResult = null;
   SET.page = typeof page === 'string' ? page : SET.page;
-  $('#setMenu').innerHTML = '<div class="set-menu-title">Settings</div>' + SETTINGS_PAGES.map((p) =>
-    `<button type="button" class="nav-item" data-page="${p.id}"><span class="ic">${svg(p.icon)}</span><span>${esc(p.title)}</span></button>`).join('');
+  $('#setMenu').innerHTML = `<div class="set-menu-title">${esc(t('Settings'))}</div>` + SETTINGS_PAGES.map((p) =>
+    `<button type="button" class="nav-item" data-page="${p.id}"><span class="ic">${svg(p.icon)}</span><span>${esc(t(p.title))}</span></button>`).join('');
   renderSettings();
   $('#settingsDlg').showModal();
 }
@@ -671,10 +696,10 @@ async function openSettings(page) {
 function renderSettings() {
   const page = SETTINGS_PAGES.find((p) => p.id === SET.page) || SETTINGS_PAGES[0];
   $('#setMenu').querySelectorAll('[data-page]').forEach((b) => b.classList.toggle('active', b.dataset.page === page.id));
-  $('#setTitle').textContent = page.title;
+  $('#setTitle').textContent = t(page.title);
   $('#setBody').innerHTML = page.sections.map((sec) => `<section class="set-section">
-      ${sec.title ? `<div class="section-title">${sec.icon ? `<span class="ic">${svg(sec.icon)}</span>` : ''}${esc(sec.title)}</div>` : ''}
-      ${sec.hint ? `<p class="hint set-hint">${esc(sec.hint)}</p>` : ''}
+      ${sec.title ? `<div class="section-title">${sec.icon ? `<span class="ic">${svg(sec.icon)}</span>` : ''}${esc(t(sec.title))}</div>` : ''}
+      ${sec.hint ? `<p class="hint set-hint">${esc(t(sec.hint))}</p>` : ''}
       ${sec.fields.map(fieldHtml).join('')}
     </section>`).join('');
   $('#setBody').scrollTop = 0;
@@ -685,34 +710,35 @@ function renderSettings() {
 function fieldHtml(f) {
   if (f.kind === 'custom') return f.render();
   const id = fieldId(f), v = SET.draft[id];
+  const lbl = f.label ? t(f.label) : '', aria = lbl || t('Default public trackers');
   const off = (f.dep && !SET.draft[f.dep]) || (f.on && !SET.draft[f.on]);
   const dis = off ? ' disabled' : '';
   const label = f.on
-    ? `<label class="set-label check-row"><input type="checkbox" class="switch" data-k="${f.on}" aria-label="${esc(f.label)}"${SET.draft[f.on] ? ' checked' : ''}><span>${esc(f.label)}</span></label>`
-    : `<span class="set-label">${esc(f.label || '')}</span>`;
+    ? `<label class="set-label check-row"><input type="checkbox" class="switch" data-k="${f.on}" aria-label="${esc(lbl)}"${SET.draft[f.on] ? ' checked' : ''}><span>${esc(lbl)}</span></label>`
+    : `<span class="set-label">${esc(lbl)}</span>`;
   let ctl = '';
   switch (f.kind) {
     case 'switch':
-      return `<label class="set-row set-click"><span class="set-label">${esc(f.label)}</span><input type="checkbox" class="switch" data-k="${id}" aria-label="${esc(f.label || 'Default public trackers')}"${v ? ' checked' : ''}${dis}></label>`;
+      return `<label class="set-row set-click"><span class="set-label">${esc(lbl)}</span><input type="checkbox" class="switch" data-k="${id}" aria-label="${esc(aria)}"${v ? ' checked' : ''}${dis}></label>`;
     case 'num':
-      ctl = `<div class="unit-input"><input type="number" class="input" data-k="${id}" aria-label="${esc(f.label || 'Default public trackers')}" value="${esc(v ?? '')}" min="${f.min ?? 0}"${f.max ? ` max="${f.max}"` : ''} step="${f.step ?? 1}" inputmode="${f.float ? 'decimal' : 'numeric'}"${dis}>${f.unit ? `<span>${f.unit}</span>` : '<span></span>'}</div>`;
+      ctl = `<div class="unit-input"><input type="number" class="input" data-k="${id}" aria-label="${esc(aria)}" value="${esc(v ?? '')}" min="${f.min ?? 0}"${f.max ? ` max="${f.max}"` : ''} step="${f.step ?? 1}" inputmode="${f.float ? 'decimal' : 'numeric'}"${dis}>${f.unit ? `<span>${esc(t(f.unit))}</span>` : '<span></span>'}</div>`;
       break;
     case 'select': {
-      let opts = f.options;
-      if (v != null && !opts.some(([o]) => String(o) === String(v))) opts = [...opts, [v, `Custom (${v})`]];
-      ctl = `<select class="input set-select" data-k="${id}" aria-label="${esc(f.label || 'Default public trackers')}"${dis}>${opts.map(([o, l]) => `<option value="${esc(o)}"${String(o) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+      let opts = typeof f.options === 'function' ? f.options() : f.options.map(([o, l]) => [o, t(l)]);
+      if (v != null && !opts.some(([o]) => String(o) === String(v))) opts = [...opts, [v, t('Custom ({value})', { value: v })]];
+      ctl = `<select class="input set-select" data-k="${id}" aria-label="${esc(aria)}"${dis}>${opts.map(([o, l]) => `<option value="${esc(o)}"${String(o) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
       break;
     }
     case 'time':
-      ctl = `<input type="time" class="input set-time" data-k="${id}" aria-label="${esc(f.label || 'Default public trackers')}" value="${minToTime(v)}"${dis}>`;
+      ctl = `<input type="time" class="input set-time" data-k="${id}" aria-label="${esc(aria)}" value="${minToTime(v)}"${dis}>`;
       break;
     case 'text':
-      ctl = `<input type="${f.type || 'text'}" class="input set-text" data-k="${id}" aria-label="${esc(f.label || 'Default public trackers')}" value="${esc(v ?? '')}" placeholder="${esc(f.placeholder || '')}" spellcheck="false" autocomplete="off"${dis}>`;
+      ctl = `<input type="${f.type || 'text'}" class="input set-text" data-k="${id}" aria-label="${esc(aria)}" value="${esc(v ?? '')}" placeholder="${esc(f.placeholder || '')}" spellcheck="false" autocomplete="off"${dis}>`;
       break;
     case 'textarea':
-      return `<textarea class="input set-area" data-k="${id}" aria-label="${esc(f.label || 'Default public trackers')}" rows="4" placeholder="${esc(f.placeholder || '')}" spellcheck="false"${dis}>${esc(v ?? '')}</textarea>`;
+      return `<textarea class="input set-area" data-k="${id}" aria-label="${esc(aria)}" rows="4" placeholder="${esc(f.placeholder || '')}" spellcheck="false"${dis}>${esc(v ?? '')}</textarea>`;
     case 'dir':
-      ctl = `<div class="dir-field set-dir${off ? ' is-off' : ''}"><span class="dir-prefix">${BASE_DIR}/</span><input class="input" data-k="${id}" aria-label="${esc(f.label || 'Default public trackers')}" value="${esc(v ?? '')}" placeholder="(top level)" spellcheck="false" autocomplete="off"${dis}></div>`;
+      ctl = `<div class="dir-field set-dir${off ? ' is-off' : ''}"><span class="dir-prefix">${BASE_DIR}/</span><input class="input" data-k="${id}" aria-label="${esc(aria)}" value="${esc(v ?? '')}" placeholder="${esc(t('(top level)'))}" spellcheck="false" autocomplete="off"${dis}></div>`;
       if (f.freeSpace) return `<div class="set-row">${label}${ctl}</div><p class="hint set-sub" id="setFree">&nbsp;</p>`;
       break;
   }
@@ -722,44 +748,47 @@ function fieldHtml(f) {
 function portHtml() {
   const port = S.session['peer-port'] ?? '';
   const r = SET.portResult;
-  const res = r == null ? '' : r === 'busy' ? 'Testing…'
-    : r.error ? `<span class="bad-text">Couldn’t test the port: ${esc(r.error)}</span>`
-    : r.open ? '<span class="ok-text">Port is open: other peers can connect to you.</span>'
-    : `<span class="bad-text">Port is closed. Forward TCP and UDP ${esc(port)} on your router to the NAS for faster downloads.</span>`;
-  return `<div class="set-row"><span class="set-label">Port for incoming connections</span>
-      <div class="set-inline"><b class="set-mono">${esc(port)}</b><button type="button" class="btn sm" id="portTest"${r === 'busy' ? ' disabled' : ''}>Test port</button></div></div>
-    <p class="hint set-sub">Fixed by the app so it always matches the port UGOS opens for the container.${res ? `<br>${res}` : ''}</p>`;
+  const res = r == null ? '' : r === 'busy' ? esc(t('Testing…'))
+    : r.error ? `<span class="bad-text">${esc(t('Couldn’t test the port: {error}', { error: r.error }))}</span>`
+    : r.open ? `<span class="ok-text">${esc(t('Port is open: other peers can connect to you.'))}</span>`
+    : `<span class="bad-text">${esc(t('Port is closed. Forward TCP and UDP {port} on your router to the NAS for faster downloads.', { port }))}</span>`;
+  return `<div class="set-row"><span class="set-label">${esc(t('Port for incoming connections'))}</span>
+      <div class="set-inline"><b class="set-mono">${esc(port)}</b><button type="button" class="btn sm" id="portTest"${r === 'busy' ? ' disabled' : ''}>${esc(t('Test port'))}</button></div></div>
+    <p class="hint set-sub">${esc(t('Fixed by the app so it always matches the port UGOS opens for the container.'))}${res ? `<br>${res}` : ''}</p>`;
 }
 
 function blocklistHtml() {
   const n = S.session['blocklist-size'] ?? 0;
-  return `<div class="set-row"><span class="set-label set-muted">Blocklist contains ${n.toLocaleString()} rule${n === 1 ? '' : 's'}</span>
-    <button type="button" class="btn sm" id="blUpdate"${SET.blocklistBusy || !SET.draft['blocklist-url'] ? ' disabled' : ''}>${SET.blocklistBusy ? 'Updating…' : 'Update'}</button></div>`;
+  return `<div class="set-row"><span class="set-label set-muted">${esc(tn(n, 'Blocklist contains {n} rules'))}</span>
+    <button type="button" class="btn sm" id="blUpdate"${SET.blocklistBusy || !SET.draft['blocklist-url'] ? ' disabled' : ''}>${esc(SET.blocklistBusy ? t('Updating…') : t('Update'))}</button></div>`;
 }
 
 function aboutHtml() {
   const s = S.session;
+  const L = (k) => esc(t(k));
+  const a = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${esc(text)}</a>`;
+  const docs = 'https://emulienfou.github.io/ugos-transmission';
   return `<dl class="kv set-kv">
       <dt>Transmission</dt><dd>${esc(s.version || '—')}</dd>
-      <dt>RPC version</dt><dd>${esc(s['rpc-version-semver'] || s['rpc-version'] || '—')}</dd>
-      <dt>Settings folder</dt><dd class="set-mono">${esc(s['config-dir'] || '—')}</dd>
-      <dt>Download folder</dt><dd class="set-mono">${BASE_DIR}</dd>
-      <dt>Peer port</dt><dd>${esc(s['peer-port'] ?? '—')}</dd>
+      <dt>${L('RPC version')}</dt><dd>${esc(s['rpc-version-semver'] || s['rpc-version'] || '—')}</dd>
+      <dt>${L('Settings folder')}</dt><dd class="set-mono">${esc(s['config-dir'] || '—')}</dd>
+      <dt>${L('Download folder')}</dt><dd class="set-mono">${BASE_DIR}</dd>
+      <dt>${L('Peer port')}</dt><dd>${esc(s['peer-port'] ?? '—')}</dd>
     </dl>
-    <div class="section-title">This app</div>
+    <div class="section-title">${L('This app')}</div>
     <dl class="kv set-kv">
-      <dt>Developer</dt><dd><a href="https://davidsanchez.me" target="_blank" rel="noopener">David Sanchez</a></dd>
-      <dt>Help</dt><dd><a href="https://emulienfou.github.io/ugos-transmission/help.html" target="_blank" rel="noopener">Getting started</a></dd>
-      <dt>Support</dt><dd><a href="https://emulienfou.github.io/ugos-transmission/support.html" target="_blank" rel="noopener">Technical support</a></dd>
-      <dt>Privacy</dt><dd><a href="https://emulienfou.github.io/ugos-transmission/privacy.html" target="_blank" rel="noopener">Privacy Policy</a></dd>
-      <dt>License</dt><dd><a href="https://emulienfou.github.io/ugos-transmission/license.html" target="_blank" rel="noopener">License Agreement</a> (GPL-3.0)</dd>
-      <dt>Source code</dt><dd><a href="https://github.com/emulienfou/ugos-transmission" target="_blank" rel="noopener">github.com/emulienfou/ugos-transmission</a></dd>
+      <dt>${L('Developer')}</dt><dd>${a('https://davidsanchez.me', 'David Sanchez')}</dd>
+      <dt>${L('Help')}</dt><dd>${a(`${docs}/help.html`, t('Getting started'))}</dd>
+      <dt>${L('Support')}</dt><dd>${a(`${docs}/support.html`, t('Technical support'))}</dd>
+      <dt>${L('Privacy')}</dt><dd>${a(`${docs}/privacy.html`, t('Privacy Policy'))}</dd>
+      <dt>${L('License')}</dt><dd>${a(`${docs}/license.html`, t('License Agreement'))} (GPL-3.0)</dd>
+      <dt>${L('Source code')}</dt><dd>${a('https://github.com/emulienfou/ugos-transmission', 'github.com/emulienfou/ugos-transmission')}</dd>
     </dl>
-    <div class="section-title">Web UI login</div>
-    <p class="set-p">The username and password are set when you install the app in App Center (<i>Web UI username</i> and <i>Web UI password</i>). To change them, open UGOS Control Panel and go to this app’s configuration page.</p>
-    <div class="section-title">Not available on the NAS</div>
-    <p class="set-p">Desktop-only options (tray icon, notifications, sounds, watch folder, clipboard detection) don’t apply to a NAS service. Scripts that run when a download finishes aren’t offered either, because they would run inside the container.</p>
-    <p class="set-p"><a href="https://transmissionbt.com/" target="_blank" rel="noopener">transmissionbt.com</a></p>`;
+    <div class="section-title">${L('Web UI login')}</div>
+    <p class="set-p">${L('The username and password are set when you install the app in App Center. To change them, open UGOS Control Panel and go to this app’s configuration page.')}</p>
+    <div class="section-title">${L('Not available on the NAS')}</div>
+    <p class="set-p">${L('Desktop-only options (tray icon, notifications, sounds, watch folder, clipboard detection) don’t apply to a NAS service. Scripts that run when a download finishes aren’t offered either, because they would run inside the container.')}</p>
+    <p class="set-p">${a('https://transmissionbt.com/', 'transmissionbt.com')}</p>`;
 }
 
 function changedIds() {
@@ -767,7 +796,7 @@ function changedIds() {
 }
 function renderDirty() {
   const n = changedIds().length;
-  $('#setDirty').textContent = n ? `${n} unsaved change${n === 1 ? '' : 's'}` : '';
+  $('#setDirty').textContent = n ? tn(n, '{n} unsaved changes') : '';
   SETTINGS_PAGES.forEach((p) => {
     const ids = p.sections.flatMap((s) => s.fields).filter((f) => f.kind !== 'custom').flatMap((f) => [fieldId(f), f.on].filter(Boolean));
     const dirty = ids.some((id) => String(SET.draft[id] ?? '') !== String(SET.orig[id] ?? ''));
@@ -782,11 +811,11 @@ function updateSetFree() {
     const el = $('#setFree');
     if (!el) return;
     const sub = cleanSubdir(SET.draft['download-dir'] || '');
-    if (!validSubdir(sub)) { el.textContent = 'The folder must be inside /downloads.'; return; }
-    try { el.textContent = `${fmtBytes((await rpc('free-space', { path: fullDir(sub) }))['size-bytes'])} free`; }
+    if (!validSubdir(sub)) { el.textContent = t('The folder must be inside /downloads.'); return; }
+    try { el.textContent = t('{size} free', { size: fmtBytes((await rpc('free-space', { path: fullDir(sub) }))['size-bytes']) }); }
     catch {
-      let text = 'New folder: Transmission will create it';
-      try { text += ` · ${fmtBytes((await rpc('free-space', { path: BASE_DIR }))['size-bytes'])} free`; } catch {}
+      let text = t('New folder: Transmission will create it');
+      try { text += ` · ${t('{size} free', { size: fmtBytes((await rpc('free-space', { path: BASE_DIR }))['size-bytes']) })}`; } catch {}
       el.textContent = text;
     }
   }, 250);
@@ -812,19 +841,19 @@ function onSettingInput(e) {
 }
 
 function settingValue(id) {
-  const f = FIELD_BY_ID.get(id), v = SET.draft[id];
+  const f = FIELD_BY_ID.get(id), v = SET.draft[id], label = t(f.label);
   if (f.kind === 'num') {
     const n = f.float ? parseFloat(v) : Number(v);
-    if (String(v).trim() === '' || !Number.isFinite(n) || (!f.float && !Number.isInteger(n))) throw new Error(`${f.label}: enter a ${f.float ? 'number' : 'whole number'}`);
-    if (n < (f.min ?? 0) || (f.max && n > f.max)) throw new Error(`${f.label}: enter a value from ${f.min ?? 0}${f.max ? ` to ${f.max}` : ''}`);
+    if (String(v).trim() === '' || !Number.isFinite(n) || (!f.float && !Number.isInteger(n))) throw new Error(f.float ? t('{label}: enter a number', { label }) : t('{label}: enter a whole number', { label }));
+    if (n < (f.min ?? 0) || (f.max && n > f.max)) throw new Error(f.max ? t('{label}: enter a value from {min} to {max}', { label, min: f.min ?? 0, max: f.max }) : t('{label}: enter a value of at least {min}', { label, min: f.min ?? 0 }));
     return n;
   }
   if (f.kind === 'dir') {
     const sub = cleanSubdir(String(v || ''));
-    if (!validSubdir(sub)) throw new Error(`${f.label}: the folder must be inside ${BASE_DIR}`);
+    if (!validSubdir(sub)) throw new Error(t('{label}: the folder must be inside /downloads', { label }));
     return fullDir(sub);
   }
-  if (f.kind === 'text' && f.type === 'url' && v && !/^https?:\/\//i.test(v)) throw new Error(`${f.label}: enter an http:// or https:// address`);
+  if (f.kind === 'text' && f.type === 'url' && v && !/^https?:\/\//i.test(v)) throw new Error(t('{label}: enter an http:// or https:// address', { label }));
   return v;
 }
 
@@ -856,11 +885,12 @@ async function saveSettings(e) {
       updateTitle();
     }
     if (ui.refresh) { pollMs = ui.refresh; try { localStorage.setItem('ug-refresh', String(ui.refresh)); } catch {} }
+    if (ui.lang) { saveLang(ui.lang); location.reload(); return; }
     S.session = await rpc('session-get');
     $('#settingsDlg').close();
-    toast('Settings saved');
+    toast(t('Settings saved'));
     refresh();
-  } catch (err) { toast(`Couldn’t save settings: ${err.message}`, true); }
+  } catch (err) { toast(t('Couldn’t save settings: {error}', { error: err.message }), true); }
   finally { $('#setSave').disabled = false; }
 }
 
@@ -874,15 +904,15 @@ async function testPort() {
 
 async function updateBlocklist() {
   const url = SET.draft['blocklist-url'];
-  if (url && !/^https?:\/\//i.test(url)) { toast('Blocklist URL: enter an http:// or https:// address', true); return; }
+  if (url && !/^https?:\/\//i.test(url)) { toast(t('{label}: enter an http:// or https:// address', { label: t('Blocklist URL') }), true); return; }
   SET.blocklistBusy = true;
   renderSettings();
   try {
     if (url !== SET.orig['blocklist-url']) { await rpc('session-set', { 'blocklist-url': url }); SET.orig['blocklist-url'] = url; }
     const r = await rpc('blocklist-update');
     S.session = { ...S.session, 'blocklist-size': r['blocklist-size'] };
-    toast(`Blocklist updated: ${(r['blocklist-size'] ?? 0).toLocaleString()} rules`);
-  } catch (err) { toast(`Couldn’t update the blocklist: ${err.message}`, true); }
+    toast(tn(r['blocklist-size'] ?? 0, 'Blocklist updated: {n} rules'));
+  } catch (err) { toast(t('Couldn’t update the blocklist: {error}', { error: err.message }), true); }
   SET.blocklistBusy = false;
   if ($('#settingsDlg').open && SET.page === 'privacy') renderSettings();
 }
@@ -893,7 +923,7 @@ function currentTheme() { return document.documentElement.dataset.theme || 'auto
 function setTheme(t) {
   if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
   try { localStorage.setItem('ug-theme', t); } catch {}
-  $('#themeLabel').textContent = `Theme: ${t[0].toUpperCase()}${t.slice(1)}`;
+  $('#themeLabel').textContent = tr({ auto: 'Theme: Auto', light: 'Theme: Light', dark: 'Theme: Dark' }[t]);
 }
 
 /* ---------- events ---------- */
@@ -935,7 +965,7 @@ function bind() {
   $('#addBtn').onclick = () => openAdd();
   $('#startBtn').onclick = () => act('torrent-start', selIds());
   $('#stopBtn').onclick = () => act('torrent-stop', selIds());
-  $('#verifyBtn').onclick = () => act('torrent-verify', selIds(), {}, 'Verifying local data');
+  $('#verifyBtn').onclick = () => act('torrent-verify', selIds(), {}, t('Verifying local data'));
   $('#removeBtn').onclick = openRemove;
 
   $('#detailClose').onclick = closeDetail;
@@ -975,7 +1005,7 @@ function bind() {
     $('#removeDlg').close();
     if (ids.includes(S.detailId)) closeDetail();
     ids.forEach((id) => S.selected.delete(id));
-    act('torrent-remove', ids, { 'delete-local-data': withData }, withData ? 'Removed torrents and their files' : 'Removed torrents');
+    act('torrent-remove', ids, { 'delete-local-data': withData }, withData ? t('Removed torrents and their files') : t('Removed torrents'));
   });
 
   $('#openSettings').onclick = () => openSettings();
@@ -995,10 +1025,11 @@ function bind() {
     try {
       await rpc('session-set', { 'alt-speed-enabled': on });
       S.session = { ...S.session, 'alt-speed-enabled': on };
-      toast(on ? 'Turtle mode on' : 'Turtle mode off');
+      toast(on ? t('Turtle mode on') : t('Turtle mode off'));
     } catch (err) { toast(err.message, true); }
     render();
   });
+  $('#signOutBtn').onclick = () => { clearAuth(); location.reload(); };
   $('#themeBtn').onclick = () => setTheme(THEMES[(THEMES.indexOf(currentTheme()) + 1) % THEMES.length]);
   setTheme(currentTheme()); // sync the label with the theme index.html restored
 
@@ -1022,6 +1053,12 @@ function bind() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 }
 
+translateDom();
+{
+  const link = (href, text) => `<a href="https://emulienfou.github.io/ugos-transmission/${href}" target="_blank" rel="noopener">${esc(text)}</a>`;
+  $('#consentIntro').innerHTML = t('Before you start, please read and accept the {privacy} and the {license}.', {
+    privacy: link('privacy.html', t('Privacy Policy')), license: link('license.html', t('License Agreement and Terms of Use')) });
+}
 paintIcons();
 setTheme(currentTheme());
 bind();
