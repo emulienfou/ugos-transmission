@@ -4,13 +4,13 @@
 
 > Unofficial community package. Not affiliated with the Transmission project or UGREEN.
 
-![Torrent list](docs/screenshots/01-torrents-light.png)
+![Torrent list](docs/screenshots/pc-01-torrents-light.png)
 
 | | |
 |---|---|
-| ![Torrent details](docs/screenshots/02-details-general.png) | ![Files tab](docs/screenshots/03-details-files.png) |
-| ![Add torrent](docs/screenshots/04-add-torrent.png) | ![Dark mode](docs/screenshots/05-torrents-dark.png) |
-| ![Settings](docs/screenshots/06-settings.png) | |
+| ![Torrent details](docs/screenshots/pc-02-details-light.png) | ![Files tab](docs/screenshots/pc-03-details-files-light.png) |
+| ![Add torrent](docs/screenshots/pc-05-add-dark.png) | ![Dark mode](docs/screenshots/pc-04-torrents-dark.png) |
+| ![Settings](docs/screenshots/pc-06-settings-dark.png) | |
 
 ## Features
 

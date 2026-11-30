@@ -2,7 +2,7 @@
 // Talks to Transmission's RPC on the same origin (legacy method names, which
 // Transmission 4.x still accepts).
 
-const RPC_URL = '/transmission/ug-rpc';
+const RPC_URL = '../ug-rpc'; // relative to /transmission/web/, so it also works behind the UGOS gateway
 const BASE_DIR = '/downloads';
 let titleSpeeds = (() => { try { return localStorage.getItem('ug-title-speeds') !== '0'; } catch { return true; } })();
 let pollMs = (() => { try { const r = Number(localStorage.getItem('ug-refresh')); return r >= 1000 ? r : 2000; } catch { return 2000; } })();
