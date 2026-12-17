@@ -1,11 +1,9 @@
 services:
   transmission:
-    image: davidsanchez/transmission:4.1.5-r0-ls376-ug1
+    image: davidsanchez/transmission:4.1.5-r0-ls376-ug2
     restart: always
     environment:
       - TZ=${TZ}
-      - USER=${RPC_USER}
-      - PASS=${RPC_PASS}
       - PEERPORT=51413
       - UMASK=002
       - TRANSMISSION_WEB_HOME=/ui

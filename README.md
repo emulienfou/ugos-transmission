@@ -24,8 +24,8 @@
 
 1. Download the latest `.upk` from [Releases](../../releases).
 2. In UGOS Pro, open **App Center › Manual Install** and choose the file. Your NAS must be authorized for developer packages.
-3. Pick the **download folder**. Choose a web UI username and password (both required).
-4. Open the app from the desktop, or go to `http://<nas-ip>:9091`.
+3. Pick the **download folder**.
+4. Open the app from the desktop, or go to `http://<nas-ip>:9091`, and create your web UI login. It is never written to the app's Docker configuration; Transmission stores only a salted hash. Forgot it? Create `transmission-reset-login` in the download folder and restart the app.
 
 Updates install the same way. A higher build number upgrades in place and keeps your torrents and settings.
 

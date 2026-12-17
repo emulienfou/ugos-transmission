@@ -1,0 +1,4 @@
+#!/usr/bin/with-contenv sh
+# Web UI login service (see /usr/local/bin/ug-login.py): first-launch login
+# setup, password changes and per-address brute-force lockout for nginx.
+exec python3 -u /usr/local/bin/ug-login.py

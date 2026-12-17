@@ -32,6 +32,7 @@ const ICONS = {
   logout: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M9 8l-4 4 4 4"/><path d="M5 12h10"/>',
   globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.5 3.5 5.3 3.5 8.5s-1.1 6-3.5 8.5c-2.4-2.5-3.5-5.3-3.5-8.5s1.1-6 3.5-8.5z"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3M12 14.5v2"/>',
   folder: '<path d="M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4.3l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5v8.3A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/>',
 };
 const svg = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
@@ -88,11 +89,57 @@ function clearAuth() {
   authHeader = null;
   try { sessionStorage.removeItem(AUTH_KEY); localStorage.removeItem(AUTH_KEY); } catch {}
 }
+const basicAuth = (u, p) => 'Basic ' + btoa(unescape(encodeURIComponent(`${u}:${p}`)));
+function authUser() {
+  try { const s = decodeURIComponent(escape(atob(authHeader.slice(6)))); return s.slice(0, s.indexOf(':')); } catch { return ''; }
+}
+const rememberedAuth = () => { try { return !!localStorage.getItem(AUTH_KEY); } catch { return false; } };
+
+// Web UI login endpoints (served by the app, next to the RPC).
+const LOGIN_URL = '../ug-login';
+async function loginApi(path, body) {
+  const res = await fetch(`${LOGIN_URL}/${path}`, body ? {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body),
+  } : { credentials: 'same-origin' });
+  let data = {};
+  try { data = await res.json(); } catch {}
+  return { status: res.status, ok: res.ok, data };
+}
+const lockedMinutes = (secs) => Math.max(1, Math.ceil((Number(secs) || 900) / 60));
+const lockedMsg = (secs) => tn(lockedMinutes(secs), 'Too many failed sign-in attempts. Try again in {n} minutes.');
+// Same rules as the server: username 1–64 characters without ":" or control
+// characters, password 8–128 characters.
+function loginProblem(u, p, p2) {
+  if (!u || [...u].length > 64 || u.includes(':') || /[\x00-\x1f\x7f]/.test(u)) return t('Enter a username of up to 64 characters, without “:”.');
+  if ([...p].length < 8 || [...p].length > 128) return t('Use a password of 8 to 128 characters.');
+  if (p !== p2) return t('The passwords don’t match.');
+  return null;
+}
+function loginErrorText(r) {
+  const e = r.data && r.data.error;
+  if (r.status === 429 || e === 'locked') return lockedMsg(r.data.retry_after);
+  if (e === 'invalid_username') return t('Enter a username of up to 64 characters, without “:”.');
+  if (e === 'weak_password') return t('Use a password of 8 to 128 characters.');
+  if (e === 'wrong_credentials' || r.status === 401) return t('The current password is wrong.');
+  return t('Couldn’t save the login: {error}', { error: e || `HTTP ${r.status}` });
+}
+// After the login is saved, Transmission restarts: wait until it answers again.
+async function waitForTransmission(maxMs = 45000) {
+  const end = Date.now() + maxMs;
+  while (Date.now() < end) {
+    try {
+      const res = await fetch(RPC_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: '{"method":"session-get"}' });
+      if (res.status !== 502 && res.status !== 503 && res.status !== 504) return true;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  return false;
+}
 
 // First-launch consent to the Privacy Policy and License Agreement (UGREEN
 // review rule). Nothing is sent to Transmission, including the login, until
 // the user agrees. Bump CONSENT_VERSION when either document changes.
-const CONSENT_VERSION = '2026-11-30';
+const CONSENT_VERSION = '2026-12-17';
 let consentPromise = null;
 function ensureConsent() {
   try { if (localStorage.getItem('ug-consent') === CONSENT_VERSION) return Promise.resolve(); } catch {}
@@ -114,9 +161,25 @@ function ensureConsent() {
   return consentPromise;
 }
 
+// Once per page load, after consent: if no web UI login exists yet (fresh
+// install), ask the user to create one before anything else.
+let setupChecked = null;
+function ensureLoginExists() {
+  if (!setupChecked) {
+    setupChecked = (async () => {
+      try {
+        const r = await loginApi('status');
+        if (r.ok && r.data.setup === false) await createLogin();
+      } catch {}
+    })();
+  }
+  return setupChecked;
+}
+
 async function rpc(method, args = {}) {
   await ensureConsent();
-  for (let attempt = 0; attempt < 6; attempt++) {
+  await ensureLoginExists();
+  for (let attempt = 0; attempt < 8; attempt++) {
     const headers = { 'Content-Type': 'application/json' };
     if (sessionId) headers['X-Transmission-Session-Id'] = sessionId;
     if (authHeader) headers.Authorization = authHeader;
@@ -124,7 +187,18 @@ async function rpc(method, args = {}) {
       method: 'POST', headers, credentials: 'same-origin', body: JSON.stringify({ method, arguments: args }),
     });
     if (res.status === 409) { sessionId = res.headers.get('X-Transmission-Session-Id'); continue; }
-    if (res.status === 401) { const failed = authHeader != null; clearAuth(); await login(failed); continue; }
+    if (res.status === 401) { const failed = authHeader != null; clearAuth(); await login(failed ? t('Wrong username or password.') : null); continue; }
+    if (res.status === 429) {
+      let secs = Number(res.headers.get('Retry-After')) || 0;
+      try { secs = (await res.json()).retry_after || secs; } catch {}
+      await login(lockedMsg(secs));
+      continue;
+    }
+    if (res.status === 503) {
+      let err = '';
+      try { err = (await res.json()).error; } catch {}
+      if (err === 'setup_required') { await createLogin(); continue; }
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const body = await res.json();
     if (body.result !== 'success') throw new Error(body.result);
@@ -133,16 +207,60 @@ async function rpc(method, args = {}) {
   throw new Error(t('Could not reach Transmission'));
 }
 
+// Fresh install: the user chooses the web UI login here (it is no longer an
+// App Center install field). The server keeps only a salted hash.
+let setupPromise = null;
+function createLogin() {
+  if (setupPromise) return setupPromise;
+  const dlg = $('#setupDlg');
+  const err = (msg) => { $('#setupErr').textContent = msg || ''; $('#setupErr').hidden = !msg; };
+  err(null);
+  setupPromise = new Promise((resolve) => {
+    $('#setupForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const u = $('#sUser').value.trim(), p = $('#sPass').value, p2 = $('#sPass2').value;
+      const problem = loginProblem(u, p, p2);
+      if (problem) { err(problem); return; }
+      const btn = $('#setupSave');
+      btn.disabled = true;
+      try {
+        const r = await loginApi('setup', { username: u, password: p });
+        if (r.status === 409) { // someone already created a login: sign in instead
+          dlg.close(); setupPromise = null; toast(t('A login already exists. Sign in with it.'), true); resolve(); return;
+        }
+        if (!r.ok) { err(loginErrorText(r)); return; }
+        authHeader = basicAuth(u, p);
+        saveAuth($('#sRemember').checked);
+        $('#sPass').value = ''; $('#sPass2').value = '';
+        err(null);
+        $('#setupWait').hidden = false;
+        await waitForTransmission();
+        $('#setupWait').hidden = true;
+        dlg.close();
+        setupPromise = null;
+        toast(t('Login created'));
+        resolve();
+      } catch (ex) { err(t('Couldn’t save the login: {error}', { error: ex.message })); }
+      finally { btn.disabled = false; }
+    };
+    dlg.addEventListener('cancel', (e) => e.preventDefault(), { once: true });
+    $('#setupWait').hidden = true;
+    dlg.showModal();
+  });
+  return setupPromise;
+}
+
 let loginPromise = null;
-function login(failed) {
+function login(message) {
   if (loginPromise) return loginPromise;
   const dlg = $('#loginDlg');
-  $('#loginErr').hidden = !failed;
+  $('#loginErr').textContent = message || '';
+  $('#loginErr').hidden = !message;
   loginPromise = new Promise((resolve) => {
     $('#loginForm').onsubmit = (e) => {
       e.preventDefault();
       const u = $('#lUser').value, p = $('#lPass').value;
-      authHeader = 'Basic ' + btoa(unescape(encodeURIComponent(`${u}:${p}`)));
+      authHeader = basicAuth(u, p);
       saveAuth($('#lRemember').checked);
       $('#lPass').value = '';
       dlg.close();
@@ -651,6 +769,10 @@ const SETTINGS_PAGES = [
       { kind: 'select', ui: 'lang', label: 'Language', noTranslate: true, options: () => [['auto', `${t('Automatic')} (${LANGS.find(([c]) => c === lang)[1]})`], ...LANGS] },
     ] },
   ] },
+  { id: 'login', title: 'Web UI login', icon: 'lock', sections: [
+    { title: 'Change username and password', hint: 'Stored on your NAS only, as a salted hash. Transmission restarts for a few seconds after a change.',
+      fields: [{ kind: 'custom', render: () => loginHtml() }] },
+  ] },
   { id: 'about', title: 'About', icon: 'info', sections: [{ fields: [{ kind: 'custom', render: () => aboutHtml() }] }] },
 ];
 const SET_FIELDS = SETTINGS_PAGES.flatMap((p) => p.sections.flatMap((s) => s.fields)).filter((f) => f.kind !== 'custom');
@@ -784,11 +906,48 @@ function aboutHtml() {
       <dt>${L('License')}</dt><dd>${a(`${docs}/license.html`, t('License Agreement'))} (GPL-3.0)</dd>
       <dt>${L('Source code')}</dt><dd>${a('https://github.com/emulienfou/ugos-transmission', 'github.com/emulienfou/ugos-transmission')}</dd>
     </dl>
-    <div class="section-title">${L('Web UI login')}</div>
-    <p class="set-p">${L('The username and password are set when you install the app in App Center. To change them, open UGOS Control Panel and go to this app’s configuration page.')}</p>
+    <div class="section-title">${L('Your consent')}</div>
+    <p class="set-p">${L('You accepted the Privacy Policy and License Agreement in this browser. You can withdraw your consent at any time: the app then signs you out and stops working in this browser until you accept again.')}</p>
+    <p class="set-p"><button type="button" class="btn sm danger-text" id="withdrawBtn">${L('Withdraw consent')}</button></p>
     <div class="section-title">${L('Not available on the NAS')}</div>
     <p class="set-p">${L('Desktop-only options (tray icon, notifications, sounds, watch folder, clipboard detection) don’t apply to a NAS service. Scripts that run when a download finishes aren’t offered either, because they would run inside the container.')}</p>
     <p class="set-p">${a('https://transmissionbt.com/', 'transmissionbt.com')}</p>`;
+}
+
+function loginHtml() {
+  const L = (k) => esc(t(k));
+  const row = (id, label, type, auto, value = '') => `<div class="set-row"><span class="set-label">${esc(label)}</span>
+    <input id="${id}" class="input set-text" type="${type}" autocomplete="${auto}" value="${esc(value)}" spellcheck="false" aria-label="${esc(label)}"></div>`;
+  return row('cpCur', t('Current password'), 'password', 'current-password')
+    + row('cpUser', t('New username'), 'text', 'username', authUser())
+    + row('cpPass', t('New password'), 'password', 'new-password')
+    + row('cpPass2', t('Confirm new password'), 'password', 'new-password')
+    + `<p class="hint warn set-sub" id="cpErr" hidden></p>
+    <div class="set-row"><span class="set-label"></span><button type="button" class="btn sm primary" id="cpSave">${L('Change login')}</button></div>
+    <p class="hint set-sub">${L('Forgot your password?')} ${L('Create a file or folder named transmission-reset-login in the download folder, then restart the app in App Center. You will then choose a new login.')}</p>`;
+}
+
+async function changeLogin() {
+  const err = (msg) => { const el = $('#cpErr'); if (el) { el.textContent = msg || ''; el.hidden = !msg; } };
+  const cur = $('#cpCur').value, u = $('#cpUser').value.trim(), p = $('#cpPass').value, p2 = $('#cpPass2').value;
+  if (!cur) { err(t('Enter your current password.')); return; }
+  const problem = loginProblem(u, p, p2);
+  if (problem) { err(problem); return; }
+  err(null);
+  const btn = $('#cpSave');
+  btn.disabled = true;
+  try {
+    const r = await loginApi('change', { username: authUser(), password: cur, new_username: u, new_password: p });
+    if (!r.ok) { err(loginErrorText(r)); return; }
+    authHeader = basicAuth(u, p);
+    saveAuth(rememberedAuth());
+    ['#cpCur', '#cpPass', '#cpPass2'].forEach((s) => { $(s).value = ''; });
+    btn.textContent = t('Transmission is restarting…');
+    await waitForTransmission();
+    sessionId = null;
+    toast(t('Login changed'));
+  } catch (ex) { err(t('Couldn’t save the login: {error}', { error: ex.message })); }
+  finally { const b = $('#cpSave'); if (b) { b.disabled = false; b.textContent = t('Change login'); } }
 }
 
 function changedIds() {
@@ -1018,7 +1177,20 @@ function bind() {
   $('#setBody').addEventListener('click', (e) => {
     if (e.target.closest('#portTest')) testPort();
     if (e.target.closest('#blUpdate')) updateBlocklist();
+    if (e.target.closest('#cpSave')) changeLogin();
+    if (e.target.closest('#withdrawBtn')) $('#withdrawDlg').showModal();
   });
+  // Enter in the login fields changes the login instead of saving settings.
+  $('#setBody').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.closest('#cpCur, #cpUser, #cpPass, #cpPass2')) { e.preventDefault(); changeLogin(); }
+  });
+  $('#withdrawForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    try { localStorage.removeItem('ug-consent'); } catch {}
+    clearAuth();
+    location.reload();
+  });
+  $('#withdrawNo').onclick = () => $('#withdrawDlg').close();
   $('#settingsForm').addEventListener('submit', saveSettings);
   $('#turtle').addEventListener('change', async (e) => {
     const on = e.target.checked;

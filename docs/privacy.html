@@ -11,7 +11,7 @@
 <nav><a href="help.html">Help</a><a href="support.html">Support</a><a href="privacy.html" aria-current="page">Privacy Policy</a><a href="license.html">License Agreement &amp; Terms</a><a href="https://github.com/emulienfou/ugos-transmission">Source code</a></nav>
 <h1>Privacy Policy</h1>
 <p class="meta">Transmission for UGOS (app ID <code>me.davidsanchez.transmission</code>)<br>
-Developer: David Sanchez · Effective date: 30 November 2026</p>
+Operator: David Sanchez (individual developer) · Effective date: 17 December 2026</p>
 
 <p>Transmission for UGOS is an unofficial package of the open-source <a href="https://transmissionbt.com/">Transmission</a> BitTorrent client for UGREEN NAS devices running UGOS Pro. This policy explains what data the app handles. In short: <strong>the developer collects no personal information</strong>. The app has no analytics, no telemetry, no advertising and no third-party SDKs, and it never sends your data to the developer.</p>
 
@@ -19,7 +19,8 @@ Developer: David Sanchez · Effective date: 30 November 2026</p>
 <p>Everything the app stores stays on your own NAS:</p>
 <table>
   <tr><th>Data</th><th>Where</th><th>Why</th></tr>
-  <tr><td>Web UI username and password you choose at install</td><td>App settings in the app's folder on the NAS (the password is saved as a salted hash by Transmission)</td><td>To protect the web interface with a login</td></tr>
+  <tr><td>Web UI username and password you create the first time you open the app</td><td>Transmission's settings file in the app's <code>config</code> folder on the NAS, which only the app can read. The password is stored only as a salted hash, never in plain text, and is not part of the app's Docker configuration</td><td>To protect the web interface with a login</td></tr>
+  <tr><td>IP address of a device that fails to sign in</td><td>The app's memory only, for at most 15 minutes; the address is also written to the app's log on your NAS when it gets locked out</td><td>To block password guessing: after 10 wrong sign-ins in 15 minutes, that address is locked out for 15 minutes</td></tr>
   <tr><td>Torrent files, magnet links, download progress and Transmission settings</td><td>App's <code>config</code> folder on the NAS</td><td>To resume your downloads and keep your settings</td></tr>
   <tr><td>Downloaded files</td><td>The shared folder you pick at install</td><td>That is what you asked the app to download</td></tr>
 </table>
@@ -37,20 +38,37 @@ Developer: David Sanchez · Effective date: 30 November 2026</p>
 </ul>
 <p>The app makes no other connections. The web interface is served from your NAS and loads nothing from the internet.</p>
 
-<h2>4. Permissions</h2>
+<h2>4. Your rights and how to exercise them</h2>
+<p>All data the app handles stays on your NAS and in your browser, under your control, and the developer holds none of it. You can exercise your rights directly, at any time and free of charge:</p>
+<table>
+  <tr><th>Right</th><th>How to exercise it</th></tr>
+  <tr><td>Access</td><td>Your torrents and settings are shown in the web interface. The data itself is in the app's <code>config</code> folder and in the download folder you chose, both on your NAS.</td></tr>
+  <tr><td>Correction</td><td>Change your web UI username and password in <em>Settings › Web UI login</em>, and any other setting in <em>Settings</em>.</td></tr>
+  <tr><td>Deletion</td><td>Remove torrents (and optionally their data) in the web interface. Uninstalling the app in App Center deletes its <code>config</code> folder, including your login and the torrent list. Clear the data stored in your browser with <em>Sign out</em> and your browser's site-data settings.</td></tr>
+  <tr><td>Withdrawal of consent</td><td>Use <em>Withdraw consent</em> in the web interface (<em>About</em>). The app forgets your acceptance and your saved login on that device and won't be usable there until you accept again. You can also stop or uninstall the app in App Center at any time.</td></tr>
+  <tr><td>Account cancellation</td><td>The app has no developer account. The web UI login exists only on your NAS: to remove it, uninstall the app, or reset it by creating a file or folder named <code>transmission-reset-login</code> in the download folder and restarting the app.</td></tr>
+</table>
+<p>For any other request or question about your personal information, contact the person responsible for personal information protection (section 9). We reply within 15 working days.</p>
+
+<h2>5. Permissions</h2>
 <p>The app only accesses the shared folder you choose at install, to save downloads there, and its own settings folder. It does not scan, read or upload any other files on your NAS. It opens port 9091 for the web interface (always protected by your username and password) and port 51413 (TCP and UDP) for BitTorrent peers.</p>
 
-<h2>5. Sharing and selling data</h2>
+<h2>6. Sharing and selling data</h2>
 <p>The developer does not collect, share or sell any personal information.</p>
 
-<h2>6. Children</h2>
+<h2>7. Children</h2>
 <p>The app is not directed at children and collects no personal information from anyone.</p>
 
-<h2>7. Changes to this policy</h2>
+<h2>8. Changes to this policy</h2>
 <p>This policy is updated together with the app when the data it handles changes. The effective date above shows the latest version, and past versions are kept in the <a href="https://github.com/emulienfou/ugos-transmission/commits/main/docs/privacy.html">project history</a>.</p>
 
-<h2>8. Contact</h2>
-<p>Questions about this policy or the app: open an issue at <a href="https://github.com/emulienfou/ugos-transmission/issues">github.com/emulienfou/ugos-transmission/issues</a>.</p>
+<h2>9. Operator and contact</h2>
+<table>
+  <tr><td>Operator</td><td>David Sanchez, individual developer (not a company)</td></tr>
+  <tr><td>Address</td><td>3497 Mont-Royal Ave E, Montreal, QC H1X 3P7, Canada</td></tr>
+  <tr><td>Person responsible for personal information protection</td><td>David Sanchez, <a href="mailto:david38sanchez@gmail.com">david38sanchez@gmail.com</a></td></tr>
+</table>
+<p>General questions about the app can also be asked by opening an issue at <a href="https://github.com/emulienfou/ugos-transmission/issues">github.com/emulienfou/ugos-transmission/issues</a>. Please don't post personal information there.</p>
 </main>
 </body>
 </html>

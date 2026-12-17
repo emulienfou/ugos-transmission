@@ -30,6 +30,7 @@ const EN_PLURALS = {
   'Blocklist contains {n} rules': { one: 'Blocklist contains {n} rule' },
   'Blocklist updated: {n} rules': { one: 'Blocklist updated: {n} rule' },
   'Remove <b>{n} torrents</b> from the list?': { one: 'Remove <b>{n} torrent</b> from the list?' },
+  'Too many failed sign-in attempts. Try again in {n} minutes.': { one: 'Too many failed sign-in attempts. Try again in {n} minute.' },
 };
 
 const LANG_KEY = 'ug-lang';

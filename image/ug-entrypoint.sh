@@ -95,12 +95,45 @@ if [ -d /config ]; then
   if [ "$(jget watch-dir-enabled)" = "true" ] && [ ! -d "$(jget watch-dir)" ]; then
     jset watch-dir-enabled false
   fi
+
+  # --- Web UI login ----------------------------------------------------------
+  # The login is created in the web UI on first launch (ug-login.py) and is
+  # never in docker-compose.yaml; settings.json only holds Transmission's salted
+  # hash. Until it exists, RPC stays locked behind a random throwaway login.
+  MARK=/config/.ug-login-set
+  RESET="$D/transmission-reset-login"
+  hashpw() { python3 -c 'import hashlib,secrets,sys
+s="".join(secrets.choice("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789./") for _ in range(8))
+print("{"+hashlib.sha1((sys.argv[1]+s).encode()).hexdigest()+s)' "$1"; }
+  if [ -e "$RESET" ]; then
+    rm -rf "$RESET"; rm -f "$MARK"; jset rpc-username '""'
+    log "found $RESET: web UI login cleared, create a new one in the web UI."
+  fi
+  user=$(jget rpc-username)
+  if [ ! -e "$MARK" ] && [ "$(jget rpc-authentication-required)" = "true" ] \
+     && [ -n "$user" ] && [ "${user#ug-setup-}" = "$user" ]; then
+    touch "$MARK"   # upgrade from a version that took the login at install
+    log "kept the existing web UI login."
+  fi
+  if [ -e "$MARK" ]; then
+    pw=$(jget rpc-password)
+    case "$pw" in "{"*) ;; *) [ -n "$pw" ] && jset rpc-password "$(jq -n --arg h "$(hashpw "$pw")" '$h')" ;; esac
+  else
+    jset rpc-username "\"ug-setup-$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')\""
+    jset rpc-password "$(jq -n --arg h "$(hashpw "$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')")" '$h')"
+    log "no web UI login yet: open the app to create one."
+  fi
+  jset rpc-authentication-required true
+
+  # Brute-force protection: nginx + ug-login.py lock an address out after 10
+  # wrong sign-ins; Transmission's own (global) limit is a second line.
+  jset anti-brute-force-enabled true
+  jset anti-brute-force-threshold 30
+
+  # Only the app user may read its settings (they hold the password hash).
+  chmod 600 "$S"
+  chmod 700 /config
 fi
 
-# Never expose the web UI / RPC without a login (UGREEN review rule).
-if [ -z "${USER:-}" ] || [ -z "${PASS:-}" ]; then
-  log "ERROR: the web UI username and password are required. Set them in App Center and restart."
-  exit 1
-fi
 
 exec /init "$@"

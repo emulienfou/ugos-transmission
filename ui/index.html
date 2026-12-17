@@ -184,15 +184,52 @@
   <form method="dialog" id="loginForm">
     <header class="dlg-head"><h2 data-i18n="Sign in">Sign in</h2></header>
     <div class="dlg-body">
-      <p class="hint" data-i18n="Enter the web UI username and password you set when installing Transmission.">Enter the web UI username and password you set when installing Transmission.</p>
+      <p class="hint" data-i18n="Enter your Transmission web UI username and password.">Enter your Transmission web UI username and password.</p>
       <label class="field-label" for="lUser" data-i18n="Username">Username</label>
       <input id="lUser" class="input" autocomplete="username">
       <label class="field-label" for="lPass" data-i18n="Password">Password</label>
       <input id="lPass" class="input" type="password" autocomplete="current-password">
       <label class="check-row"><input type="checkbox" class="cb" id="lRemember" checked> <span data-i18n="Keep me signed in on this device">Keep me signed in on this device</span></label>
       <p class="hint warn" id="loginErr" data-i18n="Wrong username or password." hidden>Wrong username or password.</p>
+      <details class="hint forgot">
+        <summary data-i18n="Forgot your password?">Forgot your password?</summary>
+        <p data-i18n="Create a file or folder named transmission-reset-login in the download folder, then restart the app in App Center. You will then choose a new login.">Create a file or folder named transmission-reset-login in the download folder, then restart the app in App Center. You will then choose a new login.</p>
+      </details>
     </div>
     <footer class="dlg-foot"><button type="submit" class="btn primary" data-i18n="Sign in">Sign in</button></footer>
+  </form>
+</dialog>
+
+<dialog class="dialog small" id="setupDlg">
+  <form method="dialog" id="setupForm" novalidate>
+    <header class="dlg-head"><h2 data-i18n="Create your login">Create your login</h2></header>
+    <div class="dlg-body">
+      <p class="hint" data-i18n="Choose the username and password that protect Transmission. They are stored on your NAS only, as a salted hash.">Choose the username and password that protect Transmission. They are stored on your NAS only, as a salted hash.</p>
+      <label class="field-label" for="sUser" data-i18n="Username">Username</label>
+      <input id="sUser" class="input" autocomplete="username" maxlength="64" spellcheck="false">
+      <label class="field-label" for="sPass" data-i18n="Password">Password</label>
+      <input id="sPass" class="input" type="password" autocomplete="new-password" maxlength="128">
+      <p class="hint" data-i18n="At least 8 characters.">At least 8 characters.</p>
+      <label class="field-label" for="sPass2" data-i18n="Confirm password">Confirm password</label>
+      <input id="sPass2" class="input" type="password" autocomplete="new-password" maxlength="128">
+      <label class="check-row"><input type="checkbox" class="cb" id="sRemember" checked> <span data-i18n="Keep me signed in on this device">Keep me signed in on this device</span></label>
+      <p class="hint warn" id="setupErr" hidden></p>
+      <p class="hint" id="setupWait" data-i18n="Transmission is restarting…" hidden>Transmission is restarting…</p>
+    </div>
+    <footer class="dlg-foot"><button type="submit" class="btn primary" id="setupSave" data-i18n="Create login">Create login</button></footer>
+  </form>
+</dialog>
+
+<dialog class="dialog small" id="withdrawDlg">
+  <form method="dialog" id="withdrawForm">
+    <header class="dlg-head"><h2 data-i18n="Withdraw consent?">Withdraw consent?</h2></header>
+    <div class="dlg-body">
+      <p class="hint" data-i18n="You will be signed out, and the app asks for your consent again the next time it opens. If you don’t accept, the app can’t be used in this browser. To remove the app and all its settings, uninstall it in App Center.">You will be signed out, and the app asks for your consent again the next time it opens. If you don’t accept, the app can’t be used in this browser. To remove the app and all its settings, uninstall it in App Center.</p>
+    </div>
+    <footer class="dlg-foot">
+      <button type="button" class="btn" id="withdrawNo" data-i18n="Cancel">Cancel</button>
+      <button type="submit" class="btn danger" data-i18n="Withdraw consent">Withdraw consent</button>
+    </footer>
   </form>
 </dialog>
 
