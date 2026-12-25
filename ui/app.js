@@ -19,6 +19,7 @@ const ICONS = {
   alert: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.3v.2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   trash: '<path d="M4.5 6.5h15M9.5 6.5V4.5h5v2M6.5 6.5l1 13h9l1-13M10 10.5v6M14 10.5v6"/>',
+  edit: '<path d="M4.5 19.5l1-4.2L16 4.8a1.7 1.7 0 0 1 2.4 0l.8.8a1.7 1.7 0 0 1 0 2.4L8.7 18.5z"/><path d="M14.2 6.6l3.2 3.2"/>',
   verify: '<path d="M12 3.5l7.5 3v5.5c0 4.5-3.2 7.8-7.5 9-4.3-1.2-7.5-4.5-7.5-9V6.5z"/><path d="M8.7 12.2l2.3 2.3 4.4-4.6"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -326,7 +327,7 @@ function statusInfo(t) {
 /* ---------- data loading ---------- */
 const LIST_FIELDS = ['id', 'name', 'status', 'error', 'errorString', 'percentDone', 'rateDownload', 'rateUpload', 'eta',
   'totalSize', 'sizeWhenDone', 'leftUntilDone', 'uploadedEver', 'downloadedEver', 'uploadRatio', 'downloadDir', 'addedDate',
-  'metadataPercentComplete', 'recheckProgress', 'peersConnected', 'peersSendingToUs', 'peersGettingFromUs', 'hashString'];
+  'metadataPercentComplete', 'recheckProgress', 'peersConnected', 'peersSendingToUs', 'peersGettingFromUs', 'hashString', 'labels'];
 const DETAIL_FIELDS = ['id', 'files', 'fileStats', 'peers', 'trackerStats', 'comment', 'creator', 'dateCreated', 'pieceCount',
   'pieceSize', 'magnetLink', 'doneDate', 'activityDate', 'corruptEver', 'haveValid', 'isPrivate', 'secondsDownloading', 'secondsSeeding'];
 
@@ -364,7 +365,7 @@ async function refresh() {
 /* ---------- rendering ---------- */
 function visibleTorrents() {
   const q = S.query.trim().toLowerCase();
-  const list = S.torrents.filter((t) => matches[S.filter](t) && (!q || t.name.toLowerCase().includes(q)));
+  const list = S.torrents.filter((t) => matches[S.filter](t) && (!q || t.name.toLowerCase().includes(q) || (t.labels || []).some((l) => l.toLowerCase().includes(q))));
   const { key, desc } = S.sort;
   const val = {
     name: (t) => t.name.toLowerCase(), size: (t) => t.sizeWhenDone, progress: (t) => t.percentDone,
@@ -384,13 +385,15 @@ function renderNav() {
   }).join('');
 }
 
+const labelsHtml = (t) => (t.labels || []).map((l) => `<span class="tag">${esc(l)}</span>`).join('');
+
 function rowHtml(t) {
   const st = statusInfo(t);
   const barCls = st.cls === 'seed' ? 'seed' : st.cls === 'paused' ? (t.percentDone >= 1 ? 'seed' : 'paused') : st.cls === 'error' ? 'error' : st.cls === 'check' ? 'check' : '';
   const prog = t.status === ST.CHECK ? t.recheckProgress : t.metadataPercentComplete < 1 ? t.metadataPercentComplete : t.percentDone;
   const sub = t.error > 0
     ? `<span class="sub err" title="${esc(t.errorString)}">${esc(t.errorString)}</span>`
-    : `<span class="sub">${esc(t.downloadDir)}</span>`;
+    : `<span class="sub">${labelsHtml(t)}${esc(t.downloadDir)}</span>`;
   const done = fmtBytes(t.sizeWhenDone - t.leftUntilDone);
   const active = t.status === ST.DL || t.status === ST.SEED;
   const mobileMeta = [
@@ -436,6 +439,7 @@ function renderToolbar() {
   const sel = [...S.selected].map((id) => S.byId.get(id)).filter(Boolean);
   $('#startBtn').disabled = !sel.some((t) => t.status === ST.STOPPED);
   $('#stopBtn').disabled = !sel.some((t) => t.status !== ST.STOPPED);
+  $('#editBtn').disabled = sel.length === 0;
   $('#verifyBtn').disabled = sel.length === 0;
   $('#removeBtn').disabled = sel.length === 0;
 }
@@ -500,6 +504,7 @@ function renderDetail() {
   document.querySelectorAll('#detailTabs .tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === S.detailTab));
   const d = S.detail;
   const body = $('#detailBody');
+  if (body.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') return; // don't close an open menu
   // Don't clobber a scrolled list or a checkbox mid-click more than needed.
   const html = !d ? `<p class="muted">${esc(t('Loading…'))}</p>` : ({ general: generalHtml, files: filesHtml, peers: peersHtml, trackers: trackersHtml })[S.detailTab](t, d);
   if (body.dataset.html !== html) { body.innerHTML = html; body.dataset.html = html; }
@@ -522,6 +527,7 @@ function generalHtml(t, d) {
   ])}
   <div class="section-title">${esc(tr('Details'))}</div>${kv([
     ['Location', esc(t.downloadDir)],
+    t.labels?.length > 0 && ['Labels', labelsHtml(t)],
     ['Size', esc(tr('{size} · {n} pieces of {piece}', { size: fmtBytes(t.totalSize), n: d.pieceCount, piece: fmtBytes(d.pieceSize) }))],
     ['Hash', `<code>${esc(t.hashString)}</code>`],
     ['Added', fmtDate(t.addedDate)],
@@ -533,6 +539,9 @@ function generalHtml(t, d) {
   ])}`;
 }
 
+const prioOptions = (v) => [[1, tr('High')], [0, tr('Normal')], [-1, tr('Low')]]
+  .map(([o, l]) => `<option value="${o}"${o === v ? ' selected' : ''}>${esc(l)}</option>`).join('');
+
 function filesHtml(t, d) {
   if (!d.files || d.files.length === 0) return `<p class="muted">${esc(tr('The file list appears once the torrent’s info has been downloaded.'))}</p>`;
   const rows = d.files.map((f, i) => {
@@ -541,10 +550,11 @@ function filesHtml(t, d) {
     const name = f.name.includes('/') && d.files.length > 1 ? f.name.slice(f.name.indexOf('/') + 1) : f.name;
     return `<tr><td><div class="file-name"><input type="checkbox" class="cb file-cb" data-idx="${i}" ${s.wanted ? 'checked' : ''} title="${esc(tr('Download this file'))}"><span title="${esc(f.name)}">${esc(name)}</span></div>
       <div class="file-prog ${p >= 1 ? 'done' : ''}"><i style="width:${(p * 100).toFixed(1)}%"></i></div></td>
+      <td><select class="input file-prio" data-idx="${i}" aria-label="${esc(tr('Priority'))}">${prioOptions(s.priority)}</select></td>
       <td class="r">${fmtBytes(f.length)}</td><td class="r">${pct(p)}</td></tr>`;
   }).join('');
-  return `<table class="mini-table"><colgroup><col><col style="width:80px"><col style="width:60px"></colgroup>
-    <thead><tr><th>${esc(tr('Name'))}</th><th class="r">${esc(tr('Size'))}</th><th class="r">${esc(tr('Done'))}</th></tr></thead><tbody>${rows}</tbody></table>`;
+  return `<table class="mini-table"><colgroup><col><col style="width:98px"><col style="width:76px"><col style="width:58px"></colgroup>
+    <thead><tr><th>${esc(tr('Name'))}</th><th>${esc(tr('Priority'))}</th><th class="r">${esc(tr('Size'))}</th><th class="r">${esc(tr('Done'))}</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function peersHtml(t, d) {
@@ -584,33 +594,37 @@ const selIds = () => [...S.selected];
 /* add dialog */
 let pendingFiles = [];
 function cleanSubdir(v) {
-  return v.trim().replace(/\\/g, '/').replace(/^\/+/, '').replace(/^downloads\/?/, '').replace(/\/+$/, '');
+  return v.trim().replace(/\\/g, '/').replace(/^\/+/, '').replace(/^downloads(\/|$)/, '').replace(/\/+$/, '');
 }
 function fullDir(sub) { return sub ? `${BASE_DIR}/${sub}` : BASE_DIR; }
 function validSubdir(sub) { return !sub.split('/').some((p) => p === '..' || p === '.'); }
 
 let freeTimer = null;
-function updateFreeSpace() {
+function updateFreeSpace(input = $('#dir'), out = $('#freeSpace')) {
   clearTimeout(freeTimer);
   freeTimer = setTimeout(async () => {
-    const sub = cleanSubdir($('#dir').value);
-    if (!validSubdir(sub)) { $('#freeSpace').textContent = t('The folder must be inside /downloads.'); return; }
+    const sub = cleanSubdir(input.value);
+    if (!validSubdir(sub)) { out.textContent = t('The folder must be inside /downloads.'); return; }
     const free = (r) => t('{size} free', { size: fmtBytes(r['size-bytes']) });
+    let text;
     try {
-      $('#freeSpace').textContent = free(await rpc('free-space', { path: fullDir(sub) }));
+      text = free(await rpc('free-space', { path: fullDir(sub) }));
     } catch {
-      let text = t('New folder: Transmission will create it');
+      text = t('New folder: Transmission will create it');
       try { text += ` · ${free(await rpc('free-space', { path: BASE_DIR }))}`; } catch {}
-      $('#freeSpace').textContent = text;
     }
+    if (cleanSubdir(input.value) === sub) out.textContent = text;
   }, 250);
+}
+const inBase = (d) => d === BASE_DIR || d.startsWith(BASE_DIR + '/');
+function fillDirList() {
+  const dirs = new Set([S.session['download-dir'] || `${BASE_DIR}/complete`, ...S.torrents.map((x) => x.downloadDir)]);
+  $('#dirList').innerHTML = [...dirs].filter(inBase).map((d) => `<option value="${esc(d.slice(BASE_DIR.length + 1))}">`).join('');
 }
 
 function openAdd(files) {
   const def = (S.session['download-dir'] || `${BASE_DIR}/complete`);
-  const dirs = new Set([def, ...S.torrents.map((t) => t.downloadDir)]);
-  $('#dirList').innerHTML = [...dirs].filter((d) => d === BASE_DIR || d.startsWith(BASE_DIR + '/'))
-    .map((d) => `<option value="${esc(d.slice(BASE_DIR.length + 1))}">`).join('');
+  fillDirList();
   if (!$('#dir').value) $('#dir').value = def.startsWith(BASE_DIR + '/') ? def.slice(BASE_DIR.length + 1) : '';
   pendingFiles = files || [];
   setAddTab(files && files.length ? 'file' : 'magnet');
@@ -665,6 +679,192 @@ async function submitAdd(e) {
     $('#magnet').value = ''; pendingFiles = [];
     $('#addDlg').close();
   }
+  refresh();
+}
+
+/* ---------- edit dialog ----------
+   Edits one torrent or the whole selection. The form is filled once when the
+   dialog opens, and only what the user changed is sent. */
+const EDIT_FIELDS = ['id', 'name', 'labels', 'downloadDir', 'bandwidthPriority', 'downloadLimit', 'downloadLimited', 'uploadLimit',
+  'uploadLimited', 'honorsSessionLimits', 'peer-limit', 'seedRatioLimit', 'seedRatioMode', 'seedIdleLimit', 'seedIdleMode',
+  'trackerList', 'sequential_download', 'metadataPercentComplete', 'percentDone', 'error'];
+// [select, number field, mode key, value key, mode value that uses the number]
+const EDIT_LIMITS = [
+  ['#eDown', '#eDownN', 'downloadLimited', 'downloadLimit'],
+  ['#eUp', '#eUpN', 'uploadLimited', 'uploadLimit'],
+  ['#eRatio', '#eRatioN', 'seedRatioMode', 'seedRatioLimit'],
+  ['#eIdle', '#eIdleN', 'seedIdleMode', 'seedIdleLimit'],
+];
+const E = { ts: [], start: {} };
+
+const parseLabels = (v) => [...new Set(v.split(',').map((l) => l.trim()).filter(Boolean))];
+// The value all edited torrents share, or undefined when they differ.
+const common = (key) => (E.ts.every((x) => x[key] === E.ts[0][key]) ? E.ts[0][key] : undefined);
+const editControls = () => [...document.querySelectorAll('#editForm input, #editForm select, #editForm textarea')];
+const editValue = (el) => (el.type === 'checkbox' ? (el.indeterminate ? '' : String(el.checked)) : el.value);
+const edited = (sel) => editValue($(sel)) !== E.start[$(sel).id];
+
+function setEditTab(tab) {
+  document.querySelectorAll('#editTabs .tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.edit-pane').forEach((p) => { p.hidden = p.dataset.pane !== tab; });
+}
+
+function syncEdit() {
+  for (const [sel, num] of EDIT_LIMITS) $(num).closest('.unit-input').hidden = $(sel).value !== '1';
+  $('#eMoveBox').hidden = !edited('#eDir');
+}
+
+async function openEdit(ids) {
+  if (!ids.length) return;
+  try { E.ts = (await rpc('torrent-get', { ids, fields: EDIT_FIELDS })).torrents; } catch (err) { toast(err.message, true); return; }
+  if (!E.ts.length) return;
+  const one = E.ts.length === 1 ? E.ts[0] : null;
+  $('#editTitle').textContent = one ? t('Edit torrent') : tn(E.ts.length, 'Edit {n} torrents');
+  document.querySelectorAll('#editForm [data-one]').forEach((el) => { el.hidden = !one; });
+  document.querySelectorAll('#editForm [data-many]').forEach((el) => { el.hidden = !!one; });
+
+  $('#eName').value = one ? one.name : '';
+  $('#eName').disabled = !one || one.metadataPercentComplete < 1;
+  $('#eLabels').value = one ? one.labels.join(', ') : '';
+  $('#eLabelsAdd').value = ''; $('#eLabelsDel').value = '';
+  $('#labelList').innerHTML = [...new Set(S.torrents.flatMap((x) => x.labels || []))].sort().map((l) => `<option value="${esc(l)}">`).join('');
+  const dir = common('downloadDir');
+  $('#eDir').value = dir && inBase(dir) ? dir.slice(BASE_DIR.length + 1) : '';
+  $('#eDir').placeholder = dir === undefined ? t('(different values)') : inBase(dir) ? t('(top level)') : dir;
+  fillDirList();
+  $('#eMove').value = 'move';
+  $('#eFree').innerHTML = '&nbsp;';
+  $('#eTrackers').value = one ? one.trackerList.trim() : '';
+  $('#eQueue').value = '';
+
+  const setSelect = (sel, v) => {
+    const el = $(sel);
+    el.querySelector('option[data-mixed]')?.remove();
+    if (v === undefined) el.insertAdjacentHTML('afterbegin', `<option value="" data-mixed>${esc(t('(different values)'))}</option>`);
+    el.value = v === undefined ? '' : String(Number(v));
+  };
+  setSelect('#ePrio', common('bandwidthPriority'));
+  for (const [sel, num, mode, val] of EDIT_LIMITS) { setSelect(sel, common(mode)); $(num).value = common(val) ?? ''; }
+  $('#ePeers').value = common('peer-limit') ?? '';
+  for (const [sel, key] of [['#eHonor', 'honorsSessionLimits'], ['#eSeq', 'sequential_download']]) {
+    const v = common(key);
+    $(sel).checked = !!v; $(sel).indeterminate = v === undefined;
+  }
+
+  E.start = Object.fromEntries(editControls().map((el) => [el.id, editValue(el)]));
+  $('#editErr').hidden = true;
+  setEditTab('general');
+  syncEdit();
+  $('#editDlg').showModal();
+}
+
+// Transmission reports success even when a move or rename lands on something
+// that already exists: a move overwrites it, a rename loses track of the
+// files. free-space tells whether a path exists.
+async function pathIsFree(path) {
+  try { await rpc('free-space', { path }); return false; } catch (err) { return err.message === 'No such file or directory'; }
+}
+
+// Reads the changed fields; throws a message for the user if one is invalid.
+function editChanges() {
+  const set = {};
+  const number = (sel, label, min, whole = true) => {
+    const v = Number($(sel).value);
+    if ($(sel).value === '' || !Number.isFinite(v)) throw new Error(t('{label}: enter a number', { label }));
+    if (whole && !Number.isInteger(v)) throw new Error(t('{label}: enter a whole number', { label }));
+    if (v < min) throw new Error(t('{label}: enter a value of at least {min}', { label, min }));
+    return v;
+  };
+  const names = { '#eDown': t('Download limit'), '#eUp': t('Upload limit'), '#eRatio': t('Stop seeding at ratio'), '#eIdle': t('Stop seeding if idle for') };
+  if (edited('#ePrio')) set.bandwidthPriority = Number($('#ePrio').value);
+  for (const [sel, num, mode, val] of EDIT_LIMITS) {
+    const on = $(sel).value === '1';
+    if (edited(sel)) set[mode] = mode.endsWith('Limited') ? on : Number($(sel).value);
+    if (on && (edited(sel) || edited(num))) set[val] = number(num, names[sel], sel === '#eRatio' ? 0 : 1, sel !== '#eRatio');
+  }
+  if (edited('#ePeers')) set['peer-limit'] = number('#ePeers', t('Maximum peers'), 1);
+  if (edited('#eHonor')) set.honorsSessionLimits = $('#eHonor').checked;
+  if (edited('#eSeq')) set.sequential_download = $('#eSeq').checked; // 4.1 field: only the new spelling works
+  if (edited('#eTrackers')) set.trackerList = $('#eTrackers').value.trim();
+
+  let labels = null; // torrent → its new label list
+  if (edited('#eLabels')) { const l = parseLabels($('#eLabels').value); labels = () => l; }
+  const add = parseLabels($('#eLabelsAdd').value), del = parseLabels($('#eLabelsDel').value);
+  if (add.length || del.length) labels = (x) => [...new Set([...x.labels, ...add])].filter((l) => !del.includes(l));
+
+  let name = null;
+  if (edited('#eName')) {
+    name = $('#eName').value.trim();
+    if (!name || name === '.' || name === '..' || name.includes('/')) throw new Error(t('Enter a name without “/”.'));
+    if (name === E.ts[0].name) name = null;
+  }
+  let dir = null;
+  if (edited('#eDir')) {
+    const sub = cleanSubdir($('#eDir').value);
+    if (!validSubdir(sub)) throw new Error(t('The folder must be inside /downloads.'));
+    dir = fullDir(sub);
+  }
+  return { set, labels, name, dir, move: $('#eMove').value === 'move', queue: $('#eQueue').value };
+}
+
+async function submitEdit(e) {
+  e.preventDefault();
+  const ids = E.ts.map((x) => x.id);
+  $('#editSave').disabled = true;
+  $('#editErr').hidden = true;
+  let started = false;
+  try {
+    const c = editChanges();
+    if (editControls().every((el) => editValue(el) === E.start[el.id])) { $('#editDlg').close(); return; }
+    const moving = c.dir ? E.ts.filter((x) => x.downloadDir !== c.dir) : [];
+    // After a local error ("No data found"), Transmission skips the move but still
+    // reports success. Pointing it at its current folder first clears that.
+    const stale = c.move ? moving.filter((x) => x.error === 3) : [];
+    const exists = (name, dir) => new Error(t('“{name}” already exists in {folder}. Nothing was moved or renamed.', { name, folder: dir }));
+
+    // Check rename and move targets before changing anything.
+    if (c.name) {
+      const dirs = [E.ts[0].downloadDir];
+      if (E.ts[0].percentDone < 1 && S.session['incomplete-dir-enabled']) dirs.push(S.session['incomplete-dir']);
+      for (const d of dirs) if (!(await pathIsFree(`${d}/${c.name}`))) throw exists(c.name, d);
+    }
+    if (c.move) {
+      const seen = new Set();
+      for (const x of moving) {
+        const name = c.name || x.name;
+        if (seen.has(name) || !(await pathIsFree(`${c.dir}/${name}`))) throw exists(name, c.dir);
+        seen.add(name);
+      }
+      for (const x of stale) {
+        const dirs = [x.downloadDir, ...(S.session['incomplete-dir-enabled'] ? [S.session['incomplete-dir']] : [])];
+        let found = false;
+        for (const p of dirs.flatMap((d) => [`${d}/${x.name}`, `${d}/${x.name}.part`])) found ||= !(await pathIsFree(p));
+        if (!found && x.percentDone > 0) throw new Error(t('The files of “{name}” aren’t in {folder}, so they can’t be moved.', { name: x.name, folder: x.downloadDir }));
+      }
+    }
+
+    started = true;
+    if (Object.keys(c.set).length) await rpc('torrent-set', { ids, ...c.set });
+    if (c.labels) for (const x of E.ts) await rpc('torrent-set', { ids: [x.id], labels: c.labels(x) });
+    if (c.queue) await rpc(`queue-move-${c.queue}`, { ids });
+    if (c.name) await rpc('torrent-rename-path', { ids, path: E.ts[0].name, name: c.name });
+    if (moving.length) {
+      const mIds = moving.map((x) => x.id);
+      for (const x of stale) await rpc('torrent-set-location', { ids: [x.id], location: x.downloadDir, move: false });
+      await rpc('torrent-set-location', { ids: mIds, location: c.dir, move: c.move });
+      // Without a check, Transmission keeps showing 100% even if nothing is there.
+      if (!c.move) await rpc('torrent-verify', { ids: mIds });
+    }
+    $('#editDlg').close();
+    if (moving.length) toast(c.move ? t('Moving files to {folder}', { folder: c.dir }) : t('Checking the files in {folder}', { folder: c.dir }));
+    else toast(t('Changes saved'));
+  } catch (err) {
+    // An error halfway: reload the form so it shows what was really saved.
+    if (started) { $('#editDlg').close(); await openEdit(ids); }
+    // Shown in the dialog: toasts are behind it.
+    const msg = started ? t('Couldn’t save the changes: {error}', { error: err.message }) : err.message;
+    if ($('#editDlg').open) { $('#editErr').textContent = msg; $('#editErr').hidden = false; } else toast(msg, true);
+  } finally { $('#editSave').disabled = false; }
   refresh();
 }
 
@@ -1126,6 +1326,12 @@ function bind() {
   $('#stopBtn').onclick = () => act('torrent-stop', selIds());
   $('#verifyBtn').onclick = () => act('torrent-verify', selIds(), {}, t('Verifying local data'));
   $('#removeBtn').onclick = openRemove;
+  $('#editBtn').onclick = () => openEdit(selIds());
+  $('#detailEdit').onclick = () => { if (S.detailId != null) openEdit([S.detailId]); };
+  $('#editTabs').addEventListener('click', (e) => { const b = e.target.closest('.tab'); if (b) setEditTab(b.dataset.tab); });
+  $('#editForm').addEventListener('input', syncEdit);
+  $('#eDir').addEventListener('input', () => updateFreeSpace($('#eDir'), $('#eFree')));
+  $('#editForm').addEventListener('submit', submitEdit);
 
   $('#detailClose').onclick = closeDetail;
   $('#detailTabs').addEventListener('click', (e) => {
@@ -1135,9 +1341,13 @@ function bind() {
     renderDetail();
   });
   $('#detailBody').addEventListener('change', async (e) => {
-    if (!e.target.classList.contains('file-cb') || S.detailId == null) return;
+    const isPrio = e.target.classList.contains('file-prio');
+    if (!(isPrio || e.target.classList.contains('file-cb')) || S.detailId == null) return;
     const idx = Number(e.target.dataset.idx);
-    try { await rpc('torrent-set', { ids: [S.detailId], [e.target.checked ? 'files-wanted' : 'files-unwanted']: [idx] }); }
+    const key = isPrio ? { 1: 'priority-high', 0: 'priority-normal', '-1': 'priority-low' }[e.target.value]
+      : e.target.checked ? 'files-wanted' : 'files-unwanted';
+    if (isPrio) e.target.blur();
+    try { await rpc('torrent-set', { ids: [S.detailId], [key]: [idx] }); }
     catch (err) { toast(err.message, true); }
     refresh();
   });
@@ -1145,7 +1355,7 @@ function bind() {
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
   $('#addTabs').addEventListener('click', (e) => { const b = e.target.closest('.tab'); if (b) setAddTab(b.dataset.tab); });
   $('#addForm').addEventListener('submit', submitAdd);
-  $('#dir').addEventListener('input', updateFreeSpace);
+  $('#dir').addEventListener('input', () => updateFreeSpace());
   $('#fileInput').addEventListener('change', (e) => { pendingFiles = [...e.target.files]; updateDropText(); });
   const drop = $('#drop');
   drop.addEventListener('dragover', (e) => { e.preventDefault(); e.stopPropagation(); drop.classList.add('over'); });
@@ -1220,7 +1430,7 @@ function bind() {
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !document.querySelector('dialog[open]') && S.detailId != null) closeDetail();
-    if ((e.key === 'Delete' || e.key === 'Backspace') && S.selected.size && !e.target.closest('input,textarea') && !document.querySelector('dialog[open]')) openRemove();
+    if ((e.key === 'Delete' || e.key === 'Backspace') && S.selected.size && !e.target.closest('input,textarea,select') && !document.querySelector('dialog[open]')) openRemove();
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 }

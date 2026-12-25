@@ -44,6 +44,7 @@
         <div class="tb-group">
           <button class="btn icon-btn" id="startBtn" title="Resume" data-i18n-title="Resume" disabled><span class="ic" data-icon="play"></span><span class="lbl" data-i18n="Resume">Resume</span></button>
           <button class="btn icon-btn" id="stopBtn" title="Pause" data-i18n-title="Pause" disabled><span class="ic" data-icon="pause"></span><span class="lbl" data-i18n="Pause">Pause</span></button>
+          <button class="btn icon-btn" id="editBtn" title="Edit" data-i18n-title="Edit" disabled><span class="ic" data-icon="edit"></span><span class="lbl" data-i18n="Edit">Edit</span></button>
           <button class="btn icon-btn" id="verifyBtn" title="Verify local data" data-i18n-title="Verify local data" disabled><span class="ic" data-icon="verify"></span><span class="lbl" data-i18n="Verify">Verify</span></button>
           <button class="btn icon-btn danger-text" id="removeBtn" title="Remove" data-i18n-title="Remove" disabled><span class="ic" data-icon="trash"></span><span class="lbl" data-i18n="Remove">Remove</span></button>
         </div>
@@ -79,6 +80,7 @@
     <section class="card detail" id="detail" hidden>
       <header class="detail-head">
         <div class="detail-title" id="detailTitle"></div>
+        <button class="btn icon-only" id="detailEdit" title="Edit torrent" data-i18n-title="Edit torrent"><span class="ic" data-icon="edit"></span></button>
         <button class="btn icon-only" id="detailClose" title="Close" data-i18n-title="Close"><span class="ic" data-icon="close"></span></button>
       </header>
       <div class="tabs" id="detailTabs" role="tablist">
@@ -124,6 +126,74 @@
     <footer class="dlg-foot">
       <button type="button" class="btn" data-close data-i18n="Cancel">Cancel</button>
       <button type="submit" class="btn primary" id="addSubmit" data-i18n="Add">Add</button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- Edit -->
+<dialog class="dialog edit" id="editDlg">
+  <form method="dialog" id="editForm" novalidate>
+    <header class="dlg-head"><h2 id="editTitle" data-i18n="Edit torrent">Edit torrent</h2><button type="button" class="btn icon-only" data-close title="Close" data-i18n-title="Close"><span class="ic" data-icon="close"></span></button></header>
+    <div class="dlg-body">
+      <div class="tabs" id="editTabs">
+        <button type="button" class="tab active" data-tab="general" data-i18n="General">General</button>
+        <button type="button" class="tab" data-tab="limits" data-i18n="Limits">Limits</button>
+        <button type="button" class="tab" data-tab="trackers" data-one data-i18n="Trackers">Trackers</button>
+      </div>
+      <div class="edit-pane" data-pane="general">
+        <div data-one>
+          <label class="field-label" for="eName" data-i18n="Name">Name</label>
+          <input id="eName" class="input" autocomplete="off" spellcheck="false">
+          <p class="hint" data-i18n="Also renames the file or folder on the NAS.">Also renames the file or folder on the NAS.</p>
+          <label class="field-label" for="eLabels" data-i18n="Labels">Labels</label>
+          <input id="eLabels" class="input" autocomplete="off" list="labelList">
+          <p class="hint" data-i18n="Separate labels with commas.">Separate labels with commas.</p>
+        </div>
+        <div data-many>
+          <label class="field-label" for="eLabelsAdd" data-i18n="Add labels">Add labels</label>
+          <input id="eLabelsAdd" class="input" autocomplete="off" list="labelList">
+          <label class="field-label" for="eLabelsDel" data-i18n="Remove labels">Remove labels</label>
+          <input id="eLabelsDel" class="input" autocomplete="off" list="labelList">
+          <p class="hint" data-i18n="Separate labels with commas.">Separate labels with commas.</p>
+        </div>
+        <datalist id="labelList"></datalist>
+        <label class="field-label" for="eDir" data-i18n="Download folder">Download folder</label>
+        <div class="dir-field"><span class="dir-prefix">/downloads/</span><input id="eDir" class="input" list="dirList" autocomplete="off" spellcheck="false"></div>
+        <div id="eMoveBox">
+          <p class="hint" id="eFree">&nbsp;</p>
+          <select class="input" id="eMove" aria-label="Files" data-i18n-aria="Files"><option value="move" data-i18n="Move the files to the new folder">Move the files to the new folder</option><option value="find" data-i18n="The files are already in the new folder">The files are already in the new folder</option></select>
+        </div>
+        <div class="set-row edit-first"><label class="set-label" for="ePrio" data-i18n="Priority">Priority</label><select class="input" id="ePrio"><option value="1" data-i18n="High">High</option><option value="0" data-i18n="Normal">Normal</option><option value="-1" data-i18n="Low">Low</option></select></div>
+        <div class="set-row"><label class="set-label" for="eQueue" data-i18n="Queue">Queue</label><select class="input" id="eQueue"><option value="" data-i18n="Keep position">Keep position</option><option value="top" data-i18n="Move to top">Move to top</option><option value="up" data-i18n="Move up">Move up</option><option value="down" data-i18n="Move down">Move down</option><option value="bottom" data-i18n="Move to bottom">Move to bottom</option></select></div>
+        <label class="check-row"><input type="checkbox" class="cb" id="eSeq"> <span data-i18n="Download the pieces in order">Download the pieces in order</span></label>
+      </div>
+      <div class="edit-pane" data-pane="limits" hidden>
+        <div class="set-row"><label class="set-label" for="eDown" data-i18n="Download limit">Download limit</label>
+          <div class="edit-limit"><div class="unit-input"><input type="number" class="input" id="eDownN" min="1" step="1" aria-label="Download limit" data-i18n-aria="Download limit"><span>kB/s</span></div>
+          <select class="input" id="eDown"><option value="0" data-i18n="No limit">No limit</option><option value="1" data-i18n="Limit to">Limit to</option></select></div></div>
+        <div class="set-row"><label class="set-label" for="eUp" data-i18n="Upload limit">Upload limit</label>
+          <div class="edit-limit"><div class="unit-input"><input type="number" class="input" id="eUpN" min="1" step="1" aria-label="Upload limit" data-i18n-aria="Upload limit"><span>kB/s</span></div>
+          <select class="input" id="eUp"><option value="0" data-i18n="No limit">No limit</option><option value="1" data-i18n="Limit to">Limit to</option></select></div></div>
+        <label class="check-row"><input type="checkbox" class="cb" id="eHonor"> <span data-i18n="Also apply the speed limits from Settings">Also apply the speed limits from Settings</span></label>
+        <div class="edit-first"></div>
+        <div class="set-row"><label class="set-label" for="eRatio" data-i18n="Stop seeding at ratio">Stop seeding at ratio</label>
+          <div class="edit-limit"><div class="unit-input"><input type="number" class="input" id="eRatioN" min="0" step="0.1" aria-label="Stop seeding at ratio" data-i18n-aria="Stop seeding at ratio"></div>
+          <select class="input" id="eRatio"><option value="0" data-i18n="Same as Settings">Same as Settings</option><option value="1" data-i18n="Custom">Custom</option><option value="2" data-i18n="Never stop">Never stop</option></select></div></div>
+        <div class="set-row"><label class="set-label" for="eIdle" data-i18n="Stop seeding if idle for">Stop seeding if idle for</label>
+          <div class="edit-limit"><div class="unit-input"><input type="number" class="input" id="eIdleN" min="1" step="1" aria-label="Stop seeding if idle for" data-i18n-aria="Stop seeding if idle for"><span data-i18n="min">min</span></div>
+          <select class="input" id="eIdle"><option value="0" data-i18n="Same as Settings">Same as Settings</option><option value="1" data-i18n="Custom">Custom</option><option value="2" data-i18n="Never stop">Never stop</option></select></div></div>
+        <div class="set-row"><label class="set-label" for="ePeers" data-i18n="Maximum peers">Maximum peers</label><div class="unit-input"><input type="number" class="input" id="ePeers" min="1" step="1"></div></div>
+      </div>
+      <div class="edit-pane" data-pane="trackers" hidden>
+        <label class="field-label" for="eTrackers" data-i18n="Tracker addresses">Tracker addresses</label>
+        <textarea id="eTrackers" class="input" rows="9" spellcheck="false"></textarea>
+        <p class="hint" data-i18n="One address per line. Leave an empty line to start a backup group (tier).">One address per line. Leave an empty line to start a backup group (tier).</p>
+      </div>
+      <p class="hint warn" id="editErr" role="alert" hidden></p>
+    </div>
+    <footer class="dlg-foot">
+      <button type="button" class="btn" data-close data-i18n="Cancel">Cancel</button>
+      <button type="submit" class="btn primary" id="editSave" data-i18n="Save">Save</button>
     </footer>
   </form>
 </dialog>
